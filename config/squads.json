@@ -1,0 +1,38 @@
+{
+  "_sobre": "Regra de roteamento de squad de CS. Árvore de decisão na ordem abaixo: o primeiro squad cuja condição for atendida vence. A regra é hipótese do time e precisa ser justificada com sinais observáveis.",
+  "squads": {
+    "Enterprise": "Alto volume, várias integrações, negociação de taxa sob medida.",
+    "Growth": "Lojas em expansão, onde ativar novos produtos aumenta o resultado.",
+    "Digital": "Infoprodutos, assinaturas e recorrência, com outra lógica de risco.",
+    "Long tail": "Pequenas lojas, atendimento escalável e onboarding automatizado."
+  },
+  "arvore": [
+    {"ordem": 1, "squad": "Digital",
+     "condicao": "produto_fisico_ou_digital == 'digital' OU tem_planos_ou_clube == true como oferta principal",
+     "sinais": ["curso", "mentoria", "e-book", "infoproduto", "assinatura", "clube", "plano mensal", "área de membros"]},
+    {"ordem": 2, "squad": "Enterprise",
+     "condicao": "pelo menos 2 sinais enterprise",
+     "sinais_enterprise": [
+       "plataforma robusta: VTEX, Magento, Salesforce Commerce, SAP, headless/própria",
+       "catálogo > 2000 produtos",
+       "marketplace/multivendedor",
+       "porte CNPJ 'DEMAIS' (fora de ME/EPP)",
+       "várias lojas físicas ou presença nacional declarada"
+     ]},
+    {"ordem": 3, "squad": "Growth",
+     "condicao": "pelo menos 2 sinais growth",
+     "sinais_growth": [
+       "plataforma profissional: Shopify, Nuvemshop, Tray, Loja Integrada paga, WooCommerce",
+       "catálogo entre 100 e 2000 produtos",
+       "3 meios de pagamento (cartão, Pix, boleto)",
+       "redes sociais ativas linkadas no site",
+       "domínio com mais de 2 anos"
+     ]},
+    {"ordem": 4, "squad": "Long tail", "condicao": "nenhuma das anteriores"}
+  ],
+  "ambiguidade": {
+    "regra": "Se um lead tem 1 sinal a menos que o necessário para o squad acima (ex.: 1 sinal enterprise + 3 growth), marcar 'entre dois squads: X e Y' e explicar. Lead digital com operação física grande → Digital com nota de atenção.",
+    "dados_insuficientes": "Cobertura baixa → Long tail provisório com flag 'reavaliar após onboarding'."
+  },
+  "saida": "squad + justificativa_squad listando a regra que disparou e cada sinal com trecho/fonte."
+}

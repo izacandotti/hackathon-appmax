@@ -1,0 +1,46 @@
+{
+  "_sobre": "Política de produtos da Appmax resumida do kit (Termos de Uso, Anexo III). Lista exemplificativa: a Appmax pode vetar outros produtos. Palavras-chave só GERAM CANDIDATOS; a classificação final exige trecho do site confirmando (confirmado pela IA). Usar regex com fronteira de palavra (\\b) para evitar falsos positivos, ex.: 'arma' em 'armário'.",
+  "niveis": {
+    "proibido": "Não pode ser vendido. Com evidência → status de risco 'bloqueado'.",
+    "restrito": "Só com análise prévia → 'revisão humana'.",
+    "zona_cinzenta": "Dúvida ou contradição na política → 'revisão humana' com a evidência."
+  },
+  "proibidos": [
+    {"id": "drogas_medicamentos", "descricao": "Drogas, anabolizantes, hormônios, medicamentos, substâncias controladas, venenos e agrotóxicos",
+     "palavras": ["anabolizante", "esteroide", "hormônio", "testosterona", "medicamento", "remédio", "tarja preta", "receita médica", "agrotóxico", "veneno", "canabidiol", "cbd", "maconha", "sibutramina"]},
+    {"id": "armas", "descricao": "Armas, munições, explosivos, fogos de artifício e réplicas de armas",
+     "palavras": ["arma de fogo", "pistola", "revólver", "munição", "cartucho calibre", "explosivo", "fogos de artifício", "rojão", "airsoft", "réplica de arma", "simulacro"]},
+    {"id": "falsificacao_pi", "descricao": "Réplicas e falsificações, violação de marca, patente ou direito autoral, software pirata",
+     "palavras": ["réplica", "primeira linha", "inspirado em", "similar original", "aaa", "replica premium", "software crackeado", "iptv"]},
+    {"id": "conteudo_sexual", "descricao": "Conteúdo sexual explícito, serviços sexuais e acompanhantes",
+     "palavras": ["acompanhante", "conteúdo adulto explícito", "sexo ao vivo"]},
+    {"id": "odio_violencia", "descricao": "Promoção de ódio, violência, discriminação ou terrorismo", "palavras": []},
+    {"id": "joias_arte_sem_doc", "descricao": "Joias, metais e pedras preciosas, antiguidades e arte sem documentação de origem e fiscal",
+     "palavras": ["ouro 18k", "barra de ouro", "pedra preciosa", "diamante", "esmeralda", "antiguidade", "obra de arte original"],
+     "observacao": "Bijuteria e semijoia folheada não entram aqui. Joia de ouro real → zona cinzenta até haver documentação."},
+    {"id": "partes_corpo_transgenicos", "descricao": "Órgãos, tecidos e partes do corpo humano ou de animais; transgênicos", "palavras": ["marfim", "pele de animal silvestre"]},
+    {"id": "dados_fraude", "descricao": "Venda de dados pessoais e operações para fraudar direitos de terceiros",
+     "palavras": ["consulta cpf", "lista de leads", "base de dados de clientes", "painel de consulta"]},
+    {"id": "veiculos_automotores", "descricao": "Veículos automotores (contradiz a lista de restritos; ver zona_cinzenta)",
+     "palavras": ["carro", "automóvel", "moto ", "motocicleta", "veículo"]},
+    {"id": "mmn_apostas", "descricao": "Marketing multinível, pirâmides, apostas, loterias e sorteios não regulamentados",
+     "palavras": ["marketing multinível", "seja um revendedor e ganhe por indicação", "rifa", "sorteio", "aposta", "bet", "cassino", "bolão"]},
+    {"id": "servicos_financeiros", "descricao": "Acesso a cyberlockers, serviços financeiros, quitação de dívidas e empréstimos",
+     "palavras": ["empréstimo", "limpa nome", "quitação de dívida", "crédito fácil", "investimento garantido"]},
+    {"id": "promessas_impossiveis", "descricao": "Produtos com promessas impossíveis",
+     "palavras": ["emagreça", "kg em", "cura", "100% garantido", "resultado imediato", "fique rico"]},
+    {"id": "uso_nome_appmax", "descricao": "Uso indevido do nome da Appmax ou de parceria inexistente", "palavras": ["appmax"]}
+  ],
+  "restritos": [
+    {"id": "ticket_elevado", "descricao": "Produtos com ticket médio elevado, como máquinas de grande porte", "regra": "preço mediano acima de R$ 10.000 ou palavras como 'máquina industrial'"},
+    {"id": "ingressos", "descricao": "Ingressos para shows, teatro, festivais e eventos", "palavras": ["ingresso", "show", "festival", "evento", "meia-entrada"]},
+    {"id": "veiculos", "descricao": "Veículos como motos, carros e patinetes", "palavras": ["patinete elétrico", "bicicleta elétrica", "scooter"]}
+  ],
+  "zona_cinzenta": [
+    {"id": "veiculos_contradicao", "descricao": "O kit lista veículos automotores como proibidos e veículos como restritos: classificar como zona cinzenta com evidência e encaminhar para revisão."},
+    {"id": "suplementos_nutraceuticos", "descricao": "Suplementos, nutracêuticos e alimentos com alegações de saúde (proibidos na política internacional; no Brasil, revisar)", "palavras": ["suplemento", "whey", "termogênico", "colágeno", "chá emagrecedor", "nutracêutico"]},
+    {"id": "produtos_adultos", "descricao": "Sex shop / produtos adultos não explícitos (proibidos na política internacional; no Brasil, revisar)", "palavras": ["sex shop", "lingerie erótica", "vibrador"]},
+    {"id": "marcas_famosas", "descricao": "Marcas famosas com preço muito abaixo do mercado (possível falsificação)"}
+  ],
+  "fonte": "Kit dos participantes Raio-X 360, páginas 'Produtos proibidos' e 'Produtos restritos' (Termos de Uso da Appmax, Anexo III; central de ajuda; política para o mercado internacional)."
+}

@@ -1,0 +1,10 @@
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.0
+pandas>=2.0
+streamlit>=1.30
+python-dotenv>=1.0
+tldextract>=5.0
+# Provedor de IA: instale o que a organização liberar
+anthropic>=0.40
+# openai>=1.0

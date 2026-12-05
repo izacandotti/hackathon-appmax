@@ -1,0 +1,61 @@
+# Método — Raio-X 360
+
+Documento vivo, mantido pelo guardião do método (Integrante 2). É a base dos 35 pontos de "Lógica e metodologia": hipóteses, fontes, critérios e limites. Atualizar ao longo do dia; o que foi testado e descartado também entra.
+
+## 1. Abordagem
+
+Pipeline híbrido: **a IA extrai sinais com citação, regras em código calculam as notas**. Assim cada nota pode ser repetida por outra pessoa e rastreada até o trecho do site ou a fonte externa.
+
+`URL → normalizar → coletar (site + fontes) → extrair sinais (regras + IA com citação) → validar citações → notas, risco, squad, fit → fila → CSV`
+
+Metodologia de trabalho: Double Diamond (Descobrir → Definir → Desenvolver → Entregar).
+
+## 2. Hipóteses
+
+| # | Hipótese | De onde veio | Como vira critério |
+|---|---|---|---|
+| H1 | Lojas com e-commerce mais maduro (plataforma profissional, vários meios de pagamento) aproveitam mais os produtos Appmax | Portfólio é de checkout e recuperação; precisa de loja com venda online | `maturidade_ecommerce` (25% do potencial) |
+| H2 | Quanto mais sinais ligados a produtos do portfólio, maior o valor do lead | Desafio 1 | `fit_portfolio` (25%) |
+| H3 | Lacunas observáveis (sem Pix, sem cashback, venda por rede social sem link) são oportunidades de venda | Lógica comercial | `oportunidades_melhoria` (20%) |
+| H4 | Porte só pode ser estimado por sinais observáveis (catálogo, porte do CNPJ, redes), nunca pela estética | Orientação do kit / bom senso | `porte_presenca` (20%) |
+| H5 | Empresa identificável (CNPJ ativo que bate com a marca) é mais confiável e mais fácil de integrar | Política de risco e onboarding | `identificacao_empresarial` (10%) e `transparencia_empresarial` no risco |
+| H6 | Categoria do produto é o principal fator de risco para a Appmax | Política de produtos proibidos/restritos | `politica_produtos` (35% do risco) com bloqueio |
+| H7 | Domínio muito novo + sinais de urgência/preço irreal indicam risco de fraude | Padrões comuns de golpes; lista do Procon-SP | `seguranca_confiabilidade` e `atividade_suspeita` |
+
+Pesos e réguas: `config/scoring.json`. Squad: `config/squads.json`. Fit: `config/portfolio.json`. Risco: `config/policies.json`.
+
+## 3. Fontes e confiança
+
+Ver `docs/fontes.md` (tabela com acesso, limites, termos e confiança de cada fonte).
+
+## 4. Critérios repetíveis
+
+- Cada critério tem régua de 0 a 5 com descrição de cada nível.
+- Nota do critério = nível / 5 × peso. Critério sem dado = desconhecido, não zero.
+- Cobertura = pesos com dado / pesos totais. Abaixo de 0,4 → nota "inconclusiva".
+- Confiança: alta (cobertura ≥ 0,8 e ≥ 2 fontes), média (≥ 0,5), baixa.
+- Fila: ver `scoring.json → fila`.
+- Toda saída separa **fato observado** (com URL e trecho), **hipótese** e **limitação**.
+
+## 5. Testado e descartado
+
+| Quando | O que testamos | Resultado | Decisão |
+|---|---|---|---|
+| | | | |
+
+## 6. Limites conhecidos
+
+- Não conhecemos volume de vendas, taxa de abandono, recusa ou fraude reais: os produtos sugeridos são hipóteses de fit.
+- Sites com muito JavaScript podem esconder preços e catálogo do `requests` (sem navegador).
+- Reclame Aqui não tem API oficial e pode bloquear acesso automatizado; reputação pode ficar desconhecida.
+- Redes sociais não são coletadas (login e termos de uso): linhas que só têm perfil social ficam com status `rede_social`.
+- A lista de proibidos é exemplificativa; nossa classificação não substitui a análise da Appmax.
+- A IA pode errar a interpretação; por isso toda citação é conferida contra o texto coletado.
+- Pesos foram definidos pelo time em poucas horas e calibrados com poucos exemplos.
+
+## 7. Roteamentos para justificar à banca
+
+| Lead | Squad | Regra que disparou | Sinais (com fonte) |
+|---|---|---|---|
+| | | | |
+| | | | |

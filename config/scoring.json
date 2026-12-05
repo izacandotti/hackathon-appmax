@@ -1,0 +1,150 @@
+{
+  "_sobre": "Critérios de nota. Pesos e régua de 0 a 5 são HIPÓTESES do time, não regra oficial. Nota do critério = (nivel / 5) * peso. Critério sem dado = 'desconhecido' (não conta como zero): a nota final é normalizada pelos pesos com dado, e a cobertura mostra quanto foi avaliado.",
+  "versao": "v1",
+
+  "potencial": {
+    "escala": "0-100, maior = melhor lead",
+    "criterios": {
+      "maturidade_ecommerce": {
+        "peso": 25,
+        "regua": {
+          "0": "Sem loja funcional (só vitrine ou página fora do ar)",
+          "1": "Venda só por WhatsApp/rede social, sem carrinho",
+          "2": "Loja em construtor simples, carrinho básico, 1 meio de pagamento",
+          "3": "Plataforma de e-commerce profissional, carrinho + checkout, 2 meios de pagamento",
+          "4": "Plataforma profissional, cartão + Pix + boleto, políticas completas",
+          "5": "Plataforma robusta (ex.: VTEX, Magento, headless), vários meios e integrações visíveis"
+        },
+        "sinais": ["plataforma", "tem_carrinho", "meios_pagamento", "politicas"]
+      },
+      "fit_portfolio": {
+        "peso": 25,
+        "regua": {
+          "0": "Nenhum produto Appmax com fit",
+          "1": "Só Pagamentos",
+          "2": "Pagamentos + 1 produto de recuperação",
+          "3": "3 a 4 produtos com fit",
+          "4": "5 a 6 produtos com fit",
+          "5": "7 ou mais produtos com fit"
+        },
+        "sinais": ["resultado do portfolio.json"]
+      },
+      "porte_presenca": {
+        "peso": 20,
+        "regua": {
+          "0": "Sem presença além do site",
+          "1": "Catálogo < 20 produtos, sem redes",
+          "2": "Catálogo 20-100 ou redes sociais ativas",
+          "3": "Catálogo 100-500 e redes ativas",
+          "4": "Catálogo 500-2000 ou porte CNPJ 'DEMAIS' ou várias lojas",
+          "5": "Catálogo > 2000, marketplace próprio ou presença nacional"
+        },
+        "sinais": ["tamanho_catalogo", "redes_sociais", "porte_cnpj", "lojas_fisicas"],
+        "atencao": "Não inferir faturamento pela estética do site. Usar só sinais observáveis."
+      },
+      "oportunidades_melhoria": {
+        "peso": 20,
+        "regua": {
+          "0": "Nada a melhorar com a Appmax",
+          "1": "1 lacuna observável",
+          "2": "2 lacunas",
+          "3": "3 lacunas",
+          "4": "4 lacunas",
+          "5": "5 ou mais lacunas"
+        },
+        "lacunas_exemplo": ["sem Pix", "sem parcelamento", "sem boleto", "sem cashback/fidelidade", "venda por rede social sem link de pagamento", "checkout de terceiro", "sem recorrência apesar de produto recorrente"]
+      },
+      "identificacao_empresarial": {
+        "peso": 10,
+        "regua": {
+          "0": "Nenhuma identificação",
+          "1": "Só e-mail ou formulário",
+          "2": "Telefone/endereço sem CNPJ",
+          "3": "CNPJ no site, não consultado ou não encontrado",
+          "4": "CNPJ ativo na BrasilAPI",
+          "5": "CNPJ ativo, razão social bate com a marca, domínio no nome da empresa"
+        }
+      }
+    }
+  },
+
+  "risco": {
+    "escala": "0-100, maior = MAIS risco",
+    "criterios": {
+      "politica_produtos": {
+        "peso": 35,
+        "regua": {
+          "0": "Categoria claramente permitida",
+          "2": "Categoria com algum histórico de contestação (ex.: eletrônicos)",
+          "3": "Zona cinzenta (ex.: suplementos, cosméticos com promessas)",
+          "4": "Categoria restrita (ingressos, ticket muito alto, veículos)",
+          "5": "Categoria proibida com trecho comprovando"
+        },
+        "regra_bloqueio": "nível 5 com evidência = bloqueado (não entra na prospecção automática)"
+      },
+      "reputacao": {
+        "peso": 25,
+        "regua": {
+          "0": "Boa reputação verificada",
+          "1": "Reputação razoável",
+          "3": "Muitas reclamações sem resposta ou tendência piorando",
+          "4": "Reputação ruim / 'não recomendada'",
+          "5": "Presente na lista Procon-SP 'Evite esses Sites'"
+        },
+        "sem_dado": "desconhecido (não pontua como bom nem ruim)"
+      },
+      "transparencia_empresarial": {
+        "peso": 20,
+        "regua": {
+          "0": "CNPJ ativo, razão social bate, políticas completas",
+          "2": "CNPJ ativo mas razão social diferente da marca",
+          "3": "Sem CNPJ no site",
+          "4": "CNPJ inativo/baixado",
+          "5": "CNPJ inválido ou de outra empresa"
+        }
+      },
+      "seguranca_confiabilidade": {
+        "peso": 10,
+        "regua": {
+          "0": "HTTPS válido, domínio > 2 anos",
+          "2": "Domínio 6-24 meses",
+          "4": "Domínio < 6 meses ou sem HTTPS",
+          "5": "Sinalizado pelo Safe Browsing"
+        }
+      },
+      "atividade_suspeita": {
+        "peso": 10,
+        "regua": {
+          "0": "Nenhum sinal",
+          "2": "1 sinal",
+          "4": "2 sinais",
+          "5": "3 ou mais sinais"
+        },
+        "sinais_exemplo": ["preços muito abaixo do mercado", "promessas impossíveis", "contagem regressiva/urgência falsa", "só pagamento por Pix", "marca famosa com preço irreal", "uso indevido do nome Appmax"]
+      }
+    }
+  },
+
+  "cobertura_confianca": {
+    "cobertura": "soma dos pesos com dado / soma de todos os pesos",
+    "nota_conclusiva_minima": 0.4,
+    "confianca": {
+      "alta": "cobertura >= 0.8 e pelo menos 2 fontes independentes",
+      "media": "cobertura >= 0.5",
+      "baixa": "abaixo disso"
+    },
+    "regra": "Nunca confiança alta com cobertura baixa. Abaixo da cobertura mínima, a nota sai como 'inconclusiva'."
+  },
+
+  "fila": {
+    "ordem": [
+      "1. Status ok antes de não analisáveis (fora do ar, inválida, etc.)",
+      "2. Bloqueados (categoria proibida) no fim da fila dos analisáveis",
+      "3. Zona cinzenta/restritos marcados 'revisão humana' mas mantêm a posição pelo quadrante",
+      "4. Quadrante: A (potencial >= 60 e risco < 40) > B (potencial >= 60 e risco >= 40) > C (potencial < 60 e risco < 40) > D (resto)",
+      "5. Dentro do quadrante: prioridade = potencial * (1 - risco/100) * fator_confianca",
+      "6. Desempate: maior cobertura, depois menor id"
+    ],
+    "fator_confianca": {"alta": 1.0, "media": 0.9, "baixa": 0.75}
+  }
+}
