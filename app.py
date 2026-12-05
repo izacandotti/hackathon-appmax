@@ -563,10 +563,13 @@ class StateManager:
                 scraper._carregar_procon()
 
             # 1. Separar duplicados determinísticos na ordem do CSV (entram na tela de imediato!)
-            tarefas: list[tuple[str, str, str]] = []
+            base_ordem = max([int(r.get("ordem_insercao") or 0) for r in base_results] or [len(base_results)])
+            tarefas: list[tuple[str, str, str, str, int]] = []
             for idx, item in enumerate(items, start=1):
                 id_linha = str(item.get("id") or idx)
                 url_bruta = str(item.get("url_bruta") or "").strip()
+                origem_item = str(item.get("origem_entrada") or "csv")
+                ordem_item = base_ordem + idx
                 info = scraper.normalize_url(url_bruta)
                 dom = info.get("dominio")
                 if info.get("tipo") == "site" and dom and dom in vistos_dominio:
@@ -579,14 +582,16 @@ class StateManager:
                     )
                     r_dup["url_normalizada"] = info["url_normalizada"]
                     r_dup["dominio"] = dom
+                    r_dup["origem_entrada"] = origem_item
+                    r_dup["ordem_insercao"] = ordem_item
                     _publicar_item(r_dup)
                 else:
                     if info.get("tipo") == "site" and dom:
                         vistos_dominio[dom] = id_linha
-                    tarefas.append((f"{idx}:{id_linha}", id_linha, url_bruta))
+                    tarefas.append((f"{idx}:{id_linha}", id_linha, url_bruta, origem_item, ordem_item))
 
             # 2. Processar tarefas em paralelo, emitindo cada loja no exato instante em que conclui
-            def _worker(fkey: str, id_l: str, url_b: str) -> tuple[str, dict[str, Any] | None]:
+            def _worker(fkey: str, id_l: str, url_b: str, orig_e: str, ord_i: int) -> tuple[str, dict[str, Any] | None]:
                 if self._cancel_event.is_set():
                     return fkey, None
                 with batch_lock:
@@ -610,14 +615,16 @@ class StateManager:
                     usar_ia=usar_ia,
                     usar_externas=usar_externas,
                 )
+                res["origem_entrada"] = orig_e
+                res["ordem_insercao"] = ord_i
                 return fkey, res
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
                 futuros = []
-                for fkey, id_l, url_b in tarefas:
+                for fkey, id_l, url_b, orig_e, ord_i in tarefas:
                     if self._cancel_event.is_set():
                         break
-                    futuros.append(pool.submit(_worker, fkey, id_l, url_b))
+                    futuros.append(pool.submit(_worker, fkey, id_l, url_b, orig_e, ord_i))
 
                 for fut in concurrent.futures.as_completed(futuros):
                     fkey, res = fut.result()
@@ -697,6 +704,9 @@ class StateManager:
         else:
             r = analyze_url(url_bruta, id_linha=next_id, usar_ia=usar_ia, usar_externas=usar_externas)
 
+        max_ordem = max([int(x.get("ordem_insercao") or 0) for x in existentes] or [len(existentes)])
+        r["origem_entrada"] = "manual"
+        r["ordem_insercao"] = max_ordem + 1
         existentes.append(r)
         ordenados = self._salvar_disco(existentes)
         with self._lock:
@@ -1008,6 +1018,134 @@ async def api_ranking(request: Request) -> JSONResponse:
     return JSONResponse(ranking)
 
 
+def _construir_ranking_potencial(
+    resultados: list[dict[str, Any]],
+    squad: str = "",
+    mostrar_bloqueadas: bool = True,
+    q: str = "",
+) -> dict[str, Any]:
+    """
+    Constrói o Ranking de Potencial: todas as lojas analisáveis (status == 'ok'),
+    ordenadas estritamente da maior para a menor nota de potencial.
+    Desempate: menor risco, maior cobertura, menor id.
+    Não analisáveis ficam fora; bloqueadas entram marcadas e podem ser filtradas.
+    """
+    analisaveis_todos = [r for r in resultados if r.get("status") == STATUS_OK]
+    nao_analisaveis = len(resultados) - len(analisaveis_todos)
+    bloqueadas_total = sum(1 for r in analisaveis_todos if r.get("nivel_risco") == "bloqueado")
+
+    by_squad: dict[str, int] = {"Enterprise": 0, "Growth": 0, "Digital": 0, "Long tail": 0}
+    for r in analisaveis_todos:
+        b = _squad_bucket(r)
+        if b in by_squad:
+            by_squad[b] += 1
+
+    def _chave_potencial(r: dict[str, Any]) -> tuple:
+        pot = r.get("potencial")
+        pot_num = float(pot) if isinstance(pot, (int, float)) else -1.0
+        ris = r.get("risco")
+        ris_num = float(ris) if isinstance(ris, (int, float)) else 999.0
+        cob = float(r.get("cobertura") or 0.0)
+        id_s = str(r.get("id") or "")
+        id_num = int(id_s) if id_s.isdigit() else 999999
+        return (-pot_num, ris_num, -cob, id_num)
+
+    ordenados_pot = sorted(analisaveis_todos, key=_chave_potencial)
+    itens = []
+    q_low = (q or "").strip().lower()
+    for pos_geral, r in enumerate(ordenados_pot, start=1):
+        sq_b = _squad_bucket(r)
+        eh_bloq = r.get("nivel_risco") == "bloqueado"
+        if squad and squad != "all" and sq_b != squad:
+            continue
+        if not mostrar_bloqueadas and eh_bloq:
+            continue
+        if q_low:
+            hay = " ".join([
+                str(r.get("nome_loja", "")),
+                str(r.get("dominio", "")),
+                str(r.get("url_original", "")),
+                str(r.get("url_normalizada", "")),
+                str(r.get("segmento", "")),
+                sq_b,
+            ]).lower()
+            if q_low not in hay:
+                continue
+        nome = r.get("nome_loja")
+        if not nome or str(nome).lower() == "desconhecido":
+            dom = str(r.get("dominio") or "").strip()
+            nome = dom.split(".")[0].capitalize() if dom and dom != "desconhecido" else f"ID {r.get('id')}"
+        itens.append({
+            "posicao_potencial": len(itens) + 1,
+            "posicao_potencial_geral": pos_geral,
+            "posicao_fila": r.get("posicao_fila"),
+            "id": r.get("id"),
+            "nome_loja": nome,
+            "dominio": r.get("dominio", ""),
+            "url_original": r.get("url_original", ""),
+            "url_normalizada": r.get("url_normalizada", ""),
+            "url_clicavel": _url_clicavel(r),
+            "squad": sq_b,
+            "potencial": r.get("potencial"),
+            "risco": r.get("risco"),
+            "nivel_risco": r.get("nivel_risco", "ok"),
+            "bloqueada": eh_bloq,
+            "confianca": r.get("confianca", "baixa"),
+            "cobertura": r.get("cobertura", 0),
+            "segmento": r.get("segmento", ""),
+        })
+
+    return {
+        "total_analisaveis": len(analisaveis_todos),
+        "total_nao_analisaveis": nao_analisaveis,
+        "total_bloqueadas": bloqueadas_total,
+        "by_squad": by_squad,
+        "leads": itens,
+    }
+
+
+async def api_ranking_potencial(request: Request) -> JSONResponse:
+    snap = STATE.get_snapshot()
+    squad = (request.query_params.get("squad") or "").strip()
+    mostrar_bloq = (request.query_params.get("mostrar_bloqueadas") or "true").strip().lower() not in ("false", "0", "no")
+    q = (request.query_params.get("q") or "").strip()
+    return JSONResponse(_construir_ranking_potencial(snap["results"], squad=squad, mostrar_bloqueadas=mostrar_bloq, q=q))
+
+
+async def api_ranking_potencial_export(request: Request) -> Response:
+    snap = STATE.get_snapshot()
+    squad = (request.query_params.get("squad") or "").strip()
+    mostrar_bloq = (request.query_params.get("mostrar_bloqueadas") or "true").strip().lower() not in ("false", "0", "no")
+    q = (request.query_params.get("q") or "").strip()
+    dados = _construir_ranking_potencial(snap["results"], squad=squad, mostrar_bloqueadas=mostrar_bloq, q=q)
+    cols = [
+        "posicao_potencial", "id", "loja", "url", "squad",
+        "potencial", "risco", "nivel_risco", "confianca", "posicao_fila", "segmento",
+    ]
+    linhas = [
+        {
+            "posicao_potencial": ld["posicao_potencial"],
+            "id": ld["id"],
+            "loja": ld["nome_loja"],
+            "url": ld["url_clicavel"] or ld["url_original"],
+            "squad": ld["squad"],
+            "potencial": ld["potencial"],
+            "risco": ld["risco"],
+            "nivel_risco": ld["nivel_risco"],
+            "confianca": ld["confianca"],
+            "posicao_fila": ld["posicao_fila"],
+            "segmento": ld["segmento"],
+        }
+        for ld in dados["leads"]
+    ]
+    csv_bytes = pd.DataFrame(linhas, columns=cols).to_csv(index=False).encode("utf-8-sig")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="raio_x_360_ranking_potencial.csv"'},
+    )
+
+
 async def api_ranking_export(request: Request) -> Response:
     snap = STATE.get_snapshot()
     ranking = scoring.ranking_por_produto(snap["results"])
@@ -1113,6 +1251,8 @@ routes = [
     Route("/api/export/json", api_export_json),
     Route("/api/ranking", api_ranking),
     Route("/api/ranking/export", api_ranking_export),
+    Route("/api/ranking-potencial", api_ranking_potencial),
+    Route("/api/ranking-potencial/export", api_ranking_potencial_export),
     Route("/api/lead/apresentacao", api_lead_apresentacao),
     Route("/api/docs", api_docs),
     Mount("/static", app=StaticFiles(directory=str(PASTA_STATIC)), name="static"),

@@ -126,6 +126,11 @@
               <span class="material-symbols-outlined text-title-md" aria-hidden="true">adjust</span>
               <span>Análise</span>
             </button>
+            <button type="button" data-nav="ranking-potencial" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
+              <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_upward</span>
+              <span>Ranking</span>
+            </button>
             <button type="button" data-nav="fila" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
               <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
               <span class="material-symbols-outlined text-title-md" aria-hidden="true">reorder</span>
@@ -138,8 +143,8 @@
             </button>
             <button type="button" data-nav="ranking" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
               <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
-              <span class="material-symbols-outlined text-title-md nav-star-icon" aria-hidden="true">star</span>
-              <span>Ranking</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">swap_horiz</span>
+              <span>Leads x Produtos</span>
             </button>
           </div>
 
@@ -443,15 +448,52 @@
             </section>
 
             <!-- ============================================================ -->
-            <!-- VIEW 4B: RANKING DE COMPATIBILIDADE POR PRODUTO              -->
+            <!-- VIEW 2B: RANKING DE POTENCIAL (Pódio + Lista completa)       -->
+            <!-- ============================================================ -->
+            <section id="view-ranking-potencial" class="hidden flex flex-col gap-gutter-lg">
+              <div class="flex flex-col gap-gutter-xs">
+                <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary">Ranking de potencial</h1>
+                <p id="ranking-pot-subtitle" class="text-body-md text-ink-secondary max-w-prose text-pretty">
+                  Carregando ranking de potencial…
+                </p>
+              </div>
+
+              <!-- Filtros de squad + toggle "Mostrar bloqueadas" + botão "Exportar ranking" -->
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div id="ranking-pot-squad-filters" class="flex flex-wrap items-center gap-gutter-sm" role="group" aria-label="Filtrar ranking por squad"></div>
+
+                <div class="flex flex-wrap items-center gap-gutter-md">
+                  <label class="inline-flex items-center gap-gutter-sm cursor-pointer select-none">
+                    <input id="toggle-ranking-blocked" type="checkbox" checked class="sr-only peer">
+                    <span class="w-10 h-6 rounded-full bg-surface-muted peer-checked:bg-primary relative transition-colors duration-state-change after:content-[''] after:absolute after:top-1 after:left-1 after:w-4 after:h-4 after:rounded-full after:bg-surface after:transition-transform after:duration-state-change peer-checked:after:translate-x-4" aria-hidden="true"></span>
+                    <span class="text-label-md text-ink-primary">Mostrar bloqueadas</span>
+                  </label>
+
+                  <button id="export-ranking-potencial-btn" type="button" class="inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-md hover:bg-ink-secondary transition-colors duration-state-change">
+                    Exportar ranking
+                  </button>
+                </div>
+              </div>
+
+              <!-- Pódio: 3 primeiros em cards grandes na cor do squad -->
+              <div id="ranking-pot-podium" aria-label="Pódio dos 3 maiores potenciais" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch"></div>
+
+              <!-- Do 4º em diante: lista em painel branco -->
+              <div id="ranking-pot-list-wrap" aria-label="Demais lojas ranqueadas" class="bg-surface rounded-lg p-gutter-lg">
+                <ol id="ranking-pot-list" class="divide-y divide-border-subtle"></ol>
+              </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- VIEW 4B: LEADS X PRODUTOS (Compatibilidade por Produto)      -->
             <!-- ============================================================ -->
             <section id="view-ranking" class="hidden flex flex-col gap-gutter-lg">
               <div class="flex flex-col gap-gutter-sm">
                 <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary text-balance">
-                  Ranking de Compatibilidade<br>por Produto
+                  Leads x Produtos
                 </h1>
                 <p class="text-body-md text-ink-secondary max-w-prose text-pretty">
-                  Para cada produto Appmax, as lojas que mais ganhariam com ele e os sinais do site que justificam a posição. Escolha o produto na lista ao lado.
+                  Ranking de compatibilidade: para cada produto Appmax, as lojas que mais ganhariam com ele e os sinais do site que justificam a posição. Escolha o produto na lista ao lado.
                 </p>
               </div>
 

@@ -36,8 +36,11 @@
     selectedKey: null, // `${id}::${url_original}`
     pendingCsv: null,  // { filename, rows: [{id, url_bruta}] }
     pendingUrls: [],   // string[]
-    ranking: null,     // resposta de GET /api/ranking
+    ranking: null,     // resposta de GET /api/ranking (Leads x Produtos)
     selectedProductId: null,
+    rankingPotencial: null, // resposta de GET /api/ranking-potencial
+    rankingPotSquad: 'all',
+    rankingPotShowBlocked: true,
     presentationCache: new Map(),
     docs: null,
     docTab: 'metodo',
@@ -242,9 +245,10 @@
   const PAGE_TITLES = {
     entrada: 'Entrada — Raio-X 360',
     analise: 'Análise: Cards — Raio-X 360',
+    'ranking-potencial': 'Ranking de Potencial — Raio-X 360',
     tabela: 'Análise: Tabela — Raio-X 360',
     fila: 'Fila de Prospecção — Raio-X 360',
-    ranking: 'Ranking de Compatibilidade por Produto — Raio-X 360',
+    ranking: 'Leads x Produtos — Raio-X 360',
     metodo: 'Método e Fontes — Raio-X 360',
     configuracoes: 'Configurações — Raio-X 360',
   };
@@ -285,6 +289,7 @@
     const views = {
       entrada: 'view-entrada',
       analise: 'view-cards',
+      'ranking-potencial': 'view-ranking-potencial',
       tabela: 'view-tabela',
       fila: 'view-fila',
       ranking: 'view-ranking',
@@ -296,7 +301,7 @@
       if (el) el.classList.toggle('hidden', k !== target);
     });
 
-    // Coluna direita (~340px) ativa na visão Análise (Cards) e na visão Ranking por Produto
+    // Coluna direita (~340px) ativa na visão Análise (Cards) e na visão Leads x Produtos
     const showRightCards = target === 'analise';
     const showRightRanking = target === 'ranking';
     const showAnyRight = showRightCards || showRightRanking;
@@ -309,6 +314,9 @@
     }
     if (target === 'ranking') {
       loadRanking();
+    }
+    if (target === 'ranking-potencial') {
+      loadRankingPotencial();
     }
 
     renderCurrentView();
@@ -373,6 +381,7 @@
     renderEntradaState();
     renderConfigView();
     if (state.view === 'analise') renderCardsView();
+    if (state.view === 'ranking-potencial') renderRankingPotencialView();
     if (state.view === 'tabela') renderTableView();
     if (state.view === 'fila') renderFilaView(opts);
     if (state.view === 'ranking') renderRankingView();
@@ -457,8 +466,39 @@
     btn.textContent = `Analisar ${count} URL${count === 1 ? '' : 's'}`;
   }
 
+  function sortByInsertionOrder(list) {
+    return [...list].sort((a, b) => {
+      const aMan = a?.origem_entrada === 'manual' ? 1 : 0;
+      const bMan = b?.origem_entrada === 'manual' ? 1 : 0;
+      if (aMan !== bMan) return aMan - bMan;
+      const aOrd = Number(a?.ordem_insercao);
+      const bOrd = Number(b?.ordem_insercao);
+      if (Number.isFinite(aOrd) && aOrd > 0 && Number.isFinite(bOrd) && bOrd > 0 && aOrd !== bOrd) {
+        return aOrd - bOrd;
+      }
+      const aId = /^\d+$/.test(String(a?.id || '')) ? parseInt(a.id, 10) : 999999;
+      const bId = /^\d+$/.test(String(b?.id || '')) ? parseInt(b.id, 10) : 999999;
+      if (aId !== bId) return aId - bId;
+      return String(a?.id || '').localeCompare(String(b?.id || ''), 'pt-BR');
+    });
+  }
+
+  function buildInsertionLabelsMap(allResults) {
+    const ordered = sortByInsertionOrder(allResults || []);
+    const map = new Map();
+    ordered.forEach((r, idx) => {
+      const pos = idx + 1;
+      const isManual = r?.origem_entrada === 'manual';
+      const label = isManual
+        ? `Adicionada à mão · ${pos}ª`
+        : `${pos}ª do CSV · id ${r?.id ?? pos}`;
+      map.set(itemKey(r), { pos, isManual, label });
+    });
+    return map;
+  }
+
   // -------------------------------------------------------------------------
-  // Renderização: VIEW 2 — ANÁLISE (CARDS)
+  // Renderização: VIEW 2 — ANÁLISE (CARDS, ordem de inserção)
   // -------------------------------------------------------------------------
   function renderCardsView() {
     const s = state.summary;
@@ -473,9 +513,8 @@
       }
     }
     if (subEl) {
-      subEl.innerHTML = `<strong class="font-semibold text-ink-primary tabular-nums">${s.prontas} prontas</strong> para prospecção, `
-        + `<strong class="font-semibold text-ink-primary tabular-nums">${s.revisao_humana} para revisão humana</strong> e `
-        + `<strong class="font-semibold text-ink-primary tabular-nums">${s.bloqueadas} bloqueadas</strong> pela política de produtos. Ordenadas pela posição na fila.`;
+      subEl.innerHTML = `Na ordem em que as URLs foram inseridas: primeiro as do CSV, depois as adicionadas à mão. Para ver por potencial, abra <button type="button" id="cards-goto-ranking-btn" class="font-semibold text-ink-primary underline underline-offset-4 hover:opacity-80">Ranking</button>.`;
+      document.getElementById('cards-goto-ranking-btn')?.addEventListener('click', () => setView('ranking-potencial'));
     }
 
     renderSquadFilterPills('cards-squad-filters');
@@ -483,7 +522,8 @@
     const grid = document.getElementById('cards-grid');
     if (!grid) return;
 
-    const filtrados = getFilteredResults();
+    const insertionMap = buildInsertionLabelsMap(state.results);
+    const filtrados = sortByInsertionOrder(getFilteredResults());
     const inflight = (job.active && state.filterSquad === 'all' && !state.searchQuery.trim())
       ? (job.in_flight || [])
       : [];
@@ -534,6 +574,7 @@
       const loja = displayStoreName(r);
       const key = itemKey(r);
       const arriveCls = state.recentKeys.has(key) ? 'card-arrive' : '';
+      const insInfo = insertionMap.get(key) || { label: `id ${r.id ?? '—'}` };
 
       if (!ok) {
         const motivo = r.motivo_erro || 'Não foi possível coletar a página.';
@@ -556,7 +597,10 @@
                 : `<span class="text-body-sm text-ink-secondary break-all">${esc(dom)}</span>`}
             </div>
             <footer class="flex items-end justify-between gap-gutter-md">
-              <p class="text-body-sm text-ink-secondary">${esc(motivo)}${canManual ? ' Abra o detalhe para coleta manual assistida.' : ''}</p>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <p class="text-body-sm text-ink-secondary">${esc(motivo)}${canManual ? ' Abra o detalhe para coleta manual assistida.' : ''}</p>
+                <span class="text-body-sm text-ink-secondary tabular-nums">${esc(insInfo.label)}</span>
+              </div>
               <button type="button" data-open-store="${esc(key)}" aria-label="Abrir detalhes de ${esc(loja)}" class="w-10 h-10 rounded-full bg-primary text-on-primary inline-flex items-center justify-center shrink-0 hover:bg-ink-secondary transition-colors duration-state-change">
                 <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
               </button>
@@ -593,8 +637,8 @@
               <span class="w-2 h-2 rounded-full ${rm.dot}" aria-hidden="true"></span>
               <span>${esc(risText)}</span>
             </span>
-            <div class="flex items-center gap-gutter-md shrink-0">
-              <span class="text-body-sm text-ink-secondary tabular-nums">#${esc(r.posicao_fila ?? '—')} na fila</span>
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <span class="text-body-sm text-ink-secondary tabular-nums whitespace-nowrap">${esc(insInfo.label)}</span>
               <button type="button" data-open-store="${esc(key)}" aria-label="Abrir análise completa de ${esc(loja)}" class="w-10 h-10 rounded-full bg-primary text-on-primary inline-flex items-center justify-center hover:bg-ink-secondary transition-colors duration-state-change">
                 <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
               </button>
@@ -1600,7 +1644,257 @@
   }
 
   // -------------------------------------------------------------------------
-  // Renderização: VIEW 4B — RANKING DE COMPATIBILIDADE POR PRODUTO
+  // Renderização: VIEW 2B — RANKING DE POTENCIAL (Pódio + Lista)
+  // -------------------------------------------------------------------------
+  function confidenceTextPt(conf) {
+    const map = { alta: 'Confiança alta', media: 'Confiança média', baixa: 'Confiança baixa' };
+    return map[String(conf || '').toLowerCase()] || 'Confiança não avaliada';
+  }
+
+  async function loadRankingPotencial() {
+    try {
+      const resp = await fetch('/api/ranking-potencial');
+      if (!resp.ok) return;
+      state.rankingPotencial = await resp.json();
+      if (state.view === 'ranking-potencial') renderRankingPotencialView();
+    } catch (_) {}
+  }
+
+  function buildRankingPotencialLocal() {
+    // Fallback imediato usando state.results caso a chamada ainda esteja em trânsito ou durante SSE ao vivo
+    const okList = (state.results || []).filter((r) => r.status === 'ok');
+    const naoAnalisaveis = (state.results || []).length - okList.length;
+    const bySquad = { Enterprise: 0, Growth: 0, Digital: 0, 'Long tail': 0 };
+    okList.forEach((r) => {
+      const b = squadBucket(r);
+      if (b in bySquad) bySquad[b] += 1;
+    });
+    const sorted = [...okList].sort((a, b) => {
+      const pa = typeof a.potencial === 'number' ? a.potencial : -1;
+      const pb = typeof b.potencial === 'number' ? b.potencial : -1;
+      if (pb !== pa) return pb - pa;
+      const ra = typeof a.risco === 'number' ? a.risco : 999;
+      const rb = typeof b.risco === 'number' ? b.risco : 999;
+      if (ra !== rb) return ra - rb;
+      const ca = Number(a.cobertura || 0);
+      const cb = Number(b.cobertura || 0);
+      if (cb !== ca) return cb - ca;
+      return (parseInt(a.id, 10) || 999999) - (parseInt(b.id, 10) || 999999);
+    });
+    return {
+      total_analisaveis: okList.length,
+      total_nao_analisaveis: naoAnalisaveis,
+      total_bloqueadas: okList.filter((r) => r.nivel_risco === 'bloqueado').length,
+      by_squad: bySquad,
+      leads: sorted.map((r, i) => ({
+        posicao_potencial: i + 1,
+        posicao_fila: r.posicao_fila,
+        id: r.id,
+        nome_loja: displayStoreName(r),
+        dominio: r.dominio || '',
+        url_original: r.url_original || '',
+        url_normalizada: r.url_normalizada || '',
+        url_clicavel: clickableUrl(r),
+        squad: squadBucket(r),
+        potencial: r.potencial,
+        risco: r.risco,
+        nivel_risco: r.nivel_risco || 'ok',
+        bloqueada: r.nivel_risco === 'bloqueado',
+        confianca: r.confianca || 'baixa',
+        cobertura: r.cobertura || 0,
+        segmento: r.segmento || '',
+      })),
+    };
+  }
+
+  function renderRankingPotencialView() {
+    const data = (state.rankingPotencial && !state.job.active)
+      ? state.rankingPotencial
+      : buildRankingPotencialLocal();
+
+    const subEl = document.getElementById('ranking-pot-subtitle');
+    const filtersEl = document.getElementById('ranking-pot-squad-filters');
+    const podiumEl = document.getElementById('ranking-pot-podium');
+    const listWrapEl = document.getElementById('ranking-pot-list-wrap');
+    const listEl = document.getElementById('ranking-pot-list');
+    if (!podiumEl || !listEl) return;
+
+    const totalOk = data.total_analisaveis || 0;
+    const totalNao = data.total_nao_analisaveis || 0;
+    if (subEl) {
+      subEl.innerHTML = `<strong class="font-semibold text-ink-primary tabular-nums">${totalOk} ${totalOk === 1 ? 'loja analisável' : 'lojas analisáveis'}</strong>, da maior para a menor nota de potencial. `
+        + `As ${totalNao} não analisáveis ficam fora; bloqueadas aparecem marcadas.`;
+    }
+
+    // Filtros por squad
+    if (filtersEl) {
+      const sqItems = [
+        { key: 'all', label: 'Todos os squads', dot: null },
+        { key: 'Enterprise', label: 'Enterprise', dot: 'bg-squad-enterprise' },
+        { key: 'Growth', label: 'Growth', dot: 'bg-squad-growth' },
+        { key: 'Digital', label: 'Digital', dot: 'bg-squad-digital' },
+        { key: 'Long tail', label: 'Long tail', dot: 'bg-squad-longtail' },
+      ];
+      filtersEl.innerHTML = sqItems.map((it) => {
+        const active = state.rankingPotSquad === it.key;
+        const cls = active
+          ? 'bg-primary text-on-primary'
+          : 'bg-surface text-ink-primary hover:bg-surface-muted';
+        const dotHtml = it.dot ? `<span class="w-2 h-2 rounded-full ${it.dot}" aria-hidden="true"></span>` : '';
+        return `
+          <button type="button" data-rpot-squad="${esc(it.key)}" aria-pressed="${active ? 'true' : 'false'}"
+            class="inline-flex items-center gap-gutter-sm rounded-full px-gutter-md py-gutter-xs font-label text-label-md transition-colors duration-state-change ${cls}">
+            ${dotHtml}
+            <span>${esc(it.label)}</span>
+          </button>
+        `;
+      }).join('');
+      filtersEl.querySelectorAll('[data-rpot-squad]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.rankingPotSquad = btn.getAttribute('data-rpot-squad') || 'all';
+          renderRankingPotencialView();
+        });
+      });
+    }
+
+    const q = state.searchQuery.trim().toLowerCase();
+    const filtrados = (data.leads || []).filter((ld) => {
+      if (state.rankingPotSquad !== 'all' && ld.squad !== state.rankingPotSquad) return false;
+      if (!state.rankingPotShowBlocked && ld.bloqueada) return false;
+      if (!q) return true;
+      const hay = [ld.id, ld.nome_loja, ld.dominio, ld.url_original, ld.url_normalizada, ld.squad, ld.segmento]
+        .map((v) => String(v || '').toLowerCase()).join(' ');
+      return hay.includes(q);
+    });
+
+    if (filtrados.length === 0) {
+      podiumEl.innerHTML = `
+        <div class="md:col-span-3 rounded-lg bg-surface p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+          <p class="font-headline text-headline-sm text-ink-primary">Nenhuma loja encontrada neste filtro</p>
+          <p class="text-body-sm text-ink-muted">Ajuste a busca, troque o filtro de squad ou ative "Mostrar bloqueadas".</p>
+        </div>
+      `;
+      listWrapEl?.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+
+    const podium = filtrados.slice(0, 3);
+    const rest = filtrados.slice(3);
+
+    // Pódio (1º, 2º, 3º) em cards grandes na cor do squad
+    podiumEl.innerHTML = podium.map((ld, idx) => {
+      const rank = idx + 1;
+      const sm = SQUAD_META[ld.squad] || SQUAD_META['Long tail'];
+      const rm = riskMeta({ status: 'ok', risco: ld.risco, nivel_risco: ld.nivel_risco });
+      const risText = rm.score !== null ? `Risco ${rm.score} · ${rm.shortLabel}` : `Risco · ${rm.shortLabel}`;
+      const pot = typeof ld.potencial === 'number' ? ld.potencial : '—';
+      const url = safeHttpUrl(ld.url_clicavel || ld.url_normalizada || ld.url_original);
+      const dom = displayDomain(ld);
+      const key = itemKey(ld);
+
+      return `
+        <article class="rounded-lg ${sm.bg} ${sm.text} p-gutter-lg flex flex-col justify-between gap-gutter-lg">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-headline text-headline-lg text-ink-primary tabular-nums">${rank}º</span>
+            <span class="inline-flex items-center gap-gutter-xs rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm">
+              <span class="font-semibold">${esc(sm.letter)}</span>
+              <span>${esc(ld.squad)}</span>
+            </span>
+          </header>
+          <div class="min-w-0">
+            <button type="button" data-open-store="${esc(key)}" class="font-headline text-headline-md text-ink-primary mb-gutter-xs hover:underline underline-offset-4 text-left block truncate w-full" title="${esc(ld.nome_loja)}">
+              ${esc(ld.nome_loja)}
+            </button>
+            ${url
+              ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center text-body-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary break-all">${esc(dom)} ↗</a>`
+              : `<span class="text-body-sm text-ink-secondary break-all">${esc(dom)}</span>`}
+          </div>
+          <footer class="flex items-end justify-between gap-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs rounded-full bg-surface/80 text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums whitespace-nowrap">
+              <span class="w-2 h-2 rounded-full ${rm.dot}" aria-hidden="true"></span>
+              <span>${esc(risText)}</span>
+            </span>
+            <div class="flex flex-col items-end">
+              <span class="font-display text-display-lg text-ink-primary tabular-nums">${esc(pot)}</span>
+              <span class="text-label-sm text-ink-secondary">potencial</span>
+            </div>
+          </footer>
+        </article>
+      `;
+    }).join('');
+
+    // Lista do 4º em diante em painel branco
+    if (rest.length === 0) {
+      listWrapEl?.classList.add('hidden');
+      listEl.innerHTML = '';
+    } else {
+      listWrapEl?.classList.remove('hidden');
+      listEl.innerHTML = rest.map((ld, idx) => {
+        const rank = idx + 4;
+        const rankStr = String(rank).padStart(2, '0');
+        const sm = SQUAD_META[ld.squad] || SQUAD_META['Long tail'];
+        const rm = riskMeta({ status: 'ok', risco: ld.risco, nivel_risco: ld.nivel_risco });
+        const risText = rm.score !== null ? `Risco ${rm.score} · ${rm.shortLabel}` : `Risco · ${rm.shortLabel}`;
+        const pot = typeof ld.potencial === 'number' ? ld.potencial : 0;
+        const potLabel = typeof ld.potencial === 'number' ? String(ld.potencial) : '—';
+        const url = safeHttpUrl(ld.url_clicavel || ld.url_normalizada || ld.url_original);
+        const dom = displayDomain(ld);
+        const key = itemKey(ld);
+
+        return `
+          <li data-blocked="${ld.bloqueada ? 'true' : 'false'}" class="py-gutter-md first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[44px_1fr_110px_190px_160px_40px] items-center gap-gutter-md">
+            <span class="font-headline text-headline-sm text-ink-muted tabular-nums">${esc(rankStr)}</span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-baseline gap-gutter-sm">
+                <button type="button" data-open-store="${esc(key)}" class="font-title text-title-md text-ink-primary hover:underline underline-offset-4 text-left">
+                  ${esc(ld.nome_loja)}
+                </button>
+                ${url
+                  ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="text-body-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary">${esc(dom)} ↗</a>`
+                  : `<span class="text-body-sm text-ink-secondary">${esc(dom)}</span>`}
+              </div>
+              <p class="text-body-sm text-ink-muted">${esc(confidenceTextPt(ld.confianca))}</p>
+            </div>
+            <div>
+              <span class="inline-flex items-center rounded-full ${sm.bg} ${sm.text} px-gutter-md py-gutter-xs font-label text-label-sm whitespace-nowrap">
+                ${esc(ld.squad)}
+              </span>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-label text-label-lg text-ink-primary tabular-nums w-6">${esc(potLabel)}</span>
+              <div class="flex-1 h-1.5 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: ${Math.max(0, Math.min(100, pot))}%"></div>
+              </div>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs text-body-sm text-ink-primary tabular-nums whitespace-nowrap">
+              <span class="w-2 h-2 rounded-full ${rm.dot}" aria-hidden="true"></span>
+              <span>${esc(risText)}</span>
+            </span>
+            <button type="button" data-open-store="${esc(key)}" aria-label="Abrir análise completa de ${esc(ld.nome_loja)}" class="w-10 h-10 rounded-full bg-primary text-on-primary inline-flex items-center justify-center hover:bg-ink-secondary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            </button>
+          </li>
+        `;
+      }).join('');
+    }
+
+    podiumEl.querySelectorAll('[data-open-store]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedKey = btn.getAttribute('data-open-store');
+        setView('fila');
+      });
+    });
+    listEl.querySelectorAll('[data-open-store]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedKey = btn.getAttribute('data-open-store');
+        setView('fila');
+      });
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Renderização: VIEW 4B — LEADS X PRODUTOS (Compatibilidade por Produto)
   // -------------------------------------------------------------------------
   async function loadRanking() {
     try {
@@ -2095,12 +2389,12 @@
     if (state.pendingCsv && state.pendingCsv.rows.length > 0) {
       hasCsv = true;
       const slice = lim > 0 ? state.pendingCsv.rows.slice(0, lim) : state.pendingCsv.rows;
-      items.push(...slice);
+      items.push(...slice.map((row) => ({ ...row, origem_entrada: 'csv' })));
     }
 
     const startId = items.length + state.results.length + 1;
     state.pendingUrls.forEach((u, i) => {
-      items.push({ id: String(startId + i), url_bruta: u });
+      items.push({ id: String(startId + i), url_bruta: u, origem_entrada: 'manual' });
     });
 
     if (items.length === 0) {
@@ -2176,6 +2470,8 @@
       if (!resp.ok) throw new Error(data.error || 'Erro ao analisar URL.');
       state.results = data.results;
       state.summary = data.summary;
+      state.rankingPotencial = null;
+      state.ranking = null;
       if (data.job) state.job = data.job;
       state.selectedKey = itemKey(data.item);
       showToast(`Análise concluída: ${displayStoreName(data.item)}`, 'ok');
@@ -2268,11 +2564,32 @@
         showToast('Nenhuma análise salva para exportar ainda.', 'warn');
         return;
       }
+      if (state.view === 'ranking-potencial') {
+        const params = new URLSearchParams();
+        if (state.rankingPotSquad && state.rankingPotSquad !== 'all') params.set('squad', state.rankingPotSquad);
+        params.set('mostrar_bloqueadas', state.rankingPotShowBlocked ? 'true' : 'false');
+        if (state.searchQuery.trim()) params.set('q', state.searchQuery.trim());
+        window.location.href = `/api/ranking-potencial/export?${params.toString()}`;
+        return;
+      }
       if (state.view === 'ranking' && state.selectedProductId) {
         window.location.href = `/api/ranking/export?produto=${encodeURIComponent(state.selectedProductId)}`;
         return;
       }
       triggerDownload('csv', false);
+    });
+
+    // Ranking de potencial: toggle bloqueadas + export CSV
+    document.getElementById('toggle-ranking-blocked')?.addEventListener('change', (e) => {
+      state.rankingPotShowBlocked = Boolean(e.target.checked);
+      renderRankingPotencialView();
+    });
+    document.getElementById('export-ranking-potencial-btn')?.addEventListener('click', () => {
+      const params = new URLSearchParams();
+      if (state.rankingPotSquad && state.rankingPotSquad !== 'all') params.set('squad', state.rankingPotSquad);
+      params.set('mostrar_bloqueadas', state.rankingPotShowBlocked ? 'true' : 'false');
+      if (state.searchQuery.trim()) params.set('q', state.searchQuery.trim());
+      window.location.href = `/api/ranking-potencial/export?${params.toString()}`;
     });
 
     // Ranking CSV exports
@@ -2392,6 +2709,8 @@
         state.summary = data.summary || state.summary;
         state.job = data.job || state.job;
         state.selectedKey = null;
+        state.rankingPotencial = null;
+        state.ranking = null;
         showToast('Análises limpas. Pronto para uma nova entrada.', 'ok');
         setView('entrada');
       } catch (_) {
