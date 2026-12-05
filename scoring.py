@@ -13,6 +13,7 @@ Regra de ouro: critério sem dado = "desconhecido" (nível None), não zero.
 
 import json
 import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
@@ -54,9 +55,20 @@ def criterio(nivel, motivo, evidencias=()):
     return {"nivel": nivel, "motivo": motivo, "evidencias": list(evidencias)[:4]}
 
 
+def _sem_acentos_1para1(texto):
+    """Remove acentos preservando 1 caractere por caractere (mantém índices do texto original)."""
+    saida = []
+    for ch in texto or "":
+        decomp = unicodedata.normalize("NFKD", ch)
+        base = next((c for c in decomp if not unicodedata.combining(c)), ch)
+        saida.append(base.lower())
+    return "".join(saida)
+
+
 def _contem_algum(texto, palavras):
-    texto = (texto or "").lower()
-    return [p for p in palavras if re.search(rf"(?<!\w){re.escape(p.lower().strip())}(?!\w)", texto)]
+    norm = _sem_acentos_1para1(texto)
+    return [p for p in palavras
+            if re.search(rf"(?<!\w){re.escape(_sem_acentos_1para1(p.strip()))}(?!\w)", norm)]
 
 
 def texto_categorias(s):
@@ -173,15 +185,16 @@ def candidatos_politica(paginas_texto):
     grupos = [("proibido", g) for g in pol["proibidos"]] + \
              [("restrito", g) for g in pol["restritos"]] + \
              [("zona_cinzenta", g) for g in pol["zona_cinzenta"]]
+    paginas_norm = [(url, texto, _sem_acentos_1para1(texto)) for url, texto in paginas_texto]
     achados = []
     for nivel, grupo in grupos:
         for palavra in grupo.get("palavras", []):
             p = palavra.strip()
             if not p:
                 continue
-            regex = re.compile(rf"(?<!\w){re.escape(p)}(?!\w)", re.I)
-            for url, texto in paginas_texto:
-                m = regex.search(texto)
+            regex = re.compile(rf"(?<!\w){re.escape(_sem_acentos_1para1(p))}(?!\w)")
+            for url, texto, norm in paginas_norm:
+                m = regex.search(norm)
                 if m:
                     trecho = texto[max(0, m.start() - 60): m.end() + 60]
                     achados.append({"nivel": nivel, "id": grupo["id"], "palavra": p, "url": url,
@@ -324,7 +337,7 @@ def nivel_por_criterio(s, fit, politica):
     elif n == 1:
         nivel = 1
     elif n == 2:
-        nivel = 2 if "pagamentos" in ids else 3
+        nivel = 2
     elif n <= 4:
         nivel = 3
     elif n <= 6:

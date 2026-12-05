@@ -10,6 +10,7 @@ Uso na linha de comando (demo de reserva):
     python pipeline.py https://www.loja.com.br --sem-ia --sem-externas
 """
 
+import html as html_lib
 import json
 import sys
 import traceback
@@ -62,12 +63,23 @@ def montar_sinais(det, ia, externos):
         except ValueError:
             return None
 
+    def _faixa_preco(v):
+        if not isinstance(v, dict):
+            return None
+        convertido = {}
+        for k in ("min", "mediana", "max"):
+            val = v.get(k)
+            if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0:
+                convertido[k] = round(float(val), 2)
+        return convertido if convertido else None
+
     da_ia("nome_loja", "nome_loja")
     da_ia("segmento", "segmento")
     da_ia("categorias_produtos", "categorias", lambda v: v if isinstance(v, list) else [str(v)])
     da_ia("produto_fisico_ou_digital", "fisico_digital",
           lambda v: str(v).strip().lower() if str(v).strip().lower() in ("fisico", "digital", "misto") else None)
     da_ia("publico_alvo", "publico_alvo")
+    da_ia("faixa_preco", "precos", _faixa_preco)
     da_ia("parcelamento_max", "parcelamento_max", inteiro)
     da_ia("desconto_pix", "desconto_pix", inteiro)
     da_ia("tem_planos_ou_clube", "planos_clube")
@@ -76,6 +88,17 @@ def montar_sinais(det, ia, externos):
     da_ia("lojas_fisicas", "lojas_fisicas")
     da_ia("prazo_entrega", "prazo_entrega")
     da_ia("sinais_dropshipping", "dropshipping")
+    # políticas retornadas pela IA complementam o que o scraper achou
+    pol_ia = dados.get("politicas")
+    if isinstance(pol_ia, dict) and pol_ia.get("evidencia") and isinstance(pol_ia.get("valor"), dict):
+        extras = {k: True for k, v in pol_ia["valor"].items() if v is True}
+        if extras:
+            if "politicas" in s and isinstance(s["politicas"].get("valor"), dict):
+                s["politicas"]["valor"] = {**extras, **s["politicas"]["valor"]}
+                if len(s["politicas"]["evidencias"]) < 3:
+                    s["politicas"]["evidencias"] = list(s["politicas"]["evidencias"]) + [_ev_ia(pol_ia, data)]
+            else:
+                s["politicas"] = {"valor": extras, "evidencias": [_ev_ia(pol_ia, data)]}
     da_ia("categoria_risco", "categoria_risco", sobrescrever=True)
     # categoria_risco guarda também o id da política
     if "categoria_risco" in s and isinstance(dados.get("categoria_risco"), dict):
@@ -120,6 +143,39 @@ def analyze_url(url, id_linha=None, usar_ia=True, usar_externas=True):
         return r
 
 
+def analyze_manual_text(url, conteudo_manual, id_linha=None, usar_ia=True, usar_externas=True):
+    """
+    Analisa uma URL usando texto ou HTML copiado manualmente pelo usuário no navegador
+    (para sites que retornam bloqueio 403/WAF na coleta automatizada, sem contornar bloqueio).
+    Nunca lança exceção.
+    """
+    try:
+        info = scraper.normalize_url(url)
+        if info["tipo"] == "invalida":
+            return resultado_erro(id_linha, url, STATUS_INVALIDA, info["motivo"])
+        if info["tipo"] == "rede_social":
+            r = resultado_erro(id_linha, url, STATUS_REDE_SOCIAL, info["motivo"])
+            r["url_normalizada"] = info["url_normalizada"]
+            return r
+        bruto = (conteudo_manual or "").strip()
+        if len(bruto) < 40:
+            return resultado_erro(id_linha, url, STATUS_ERRO_ANALISE,
+                                  "conteúdo manual muito curto (cole o texto completo da página aberta no navegador)")
+        parece_html = "<html" in bruto.lower() or "<body" in bruto.lower() or "<div" in bruto.lower()
+        html_doc = bruto if parece_html else f"<html><body><main>{html_lib.escape(bruto)}</main></body></html>"
+        paginas = [{"url": info["url_normalizada"], "url_pedida": info["url_normalizada"],
+                    "html": html_doc, "status_http": 200}]
+        limitacoes = [
+            "Coleta do site feita manualmente pelo usuário no navegador (site recusou acesso automatizado / HTTP 403)."
+        ]
+        return _analisar_paginas(url, id_linha, info, info["url_normalizada"], paginas, limitacoes,
+                                 usar_ia=usar_ia, usar_externas=usar_externas, fonte_site="site (coleta manual)")
+    except Exception as e:
+        r = resultado_erro(id_linha, url, STATUS_ERRO_ANALISE, f"{type(e).__name__}: {e}")
+        r["limitacoes"].append("Detalhe técnico: " + traceback.format_exc(limit=3).replace("\n", " | ")[-500:])
+        return r
+
+
 def _analisar(url, id_linha, usar_ia, usar_externas):
     # 1. Normalizar
     info = scraper.normalize_url(url)
@@ -135,17 +191,41 @@ def _analisar(url, id_linha, usar_ia, usar_externas):
     if not coleta["ok"]:
         r = resultado_erro(id_linha, url, coleta["status"], coleta["motivo"])
         r["url_normalizada"] = info["url_normalizada"]
+        r["dominio"] = info["dominio"]
+        # Mesmo com site bloqueado/fora do ar, podemos consultar fontes externas públicas (RDAP/Wayback, Procon-SP)
+        # para dar contexto sem inventar notas do site.
+        if usar_externas:
+            externos, fontes_ext, lim_ext, alertas_ext = coletar_externos(info, {})
+            r["alertas"] = alertas_ext
+            r["limitacoes"] = list(r["limitacoes"]) + lim_ext
+            if externos.get("reputacao_resumo"):
+                r["reputacao"] = externos["reputacao_resumo"]["valor"]
+            evs = []
+            for v in externos.values():
+                evs.extend(v.get("evidencias", []))
+            r["evidencias"] = evs
         return r
 
+    return _analisar_paginas(
+        url, id_linha, info, coleta.get("url_final") or info["url_normalizada"],
+        coleta["paginas"], list(coleta["limitacoes"]),
+        usar_ia=usar_ia, usar_externas=usar_externas, fonte_site="site",
+    )
+
+
+def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_ia, usar_externas, fonte_site="site"):
     r = resultado_vazio(id_linha, url)
-    r["url_normalizada"] = info["url_normalizada"]
+    r["url_normalizada"] = url_final
     r["dominio"] = info["dominio"]
-    limitacoes = list(coleta["limitacoes"])
     alertas = []
 
     # 3. Sinais determinísticos + textos
-    paginas = coleta["paginas"]
     det = scraper.combinar_sinais([scraper.sinais_deterministicos(p["html"], p["url"]) for p in paginas])
+    if fonte_site != "site":
+        for v in det.values():
+            for ev in v.get("evidencias", []):
+                if ev.get("fonte") == "site":
+                    ev["fonte"] = fonte_site
     textos_completos = [(p["url"], scraper.texto_visivel(p["html"])) for p in paginas]
     textos_ia = [(p["url"], scraper.texto_limpo(p["html"])) for p in paginas]
     if det.get("_tamanho_texto", {}).get("valor", 0) < scoring.config("scoring")["limiares"]["texto_minimo_para_ausencia"]:
@@ -154,7 +234,7 @@ def _analisar(url, id_linha, usar_ia, usar_externas):
     if det.get("injecao"):
         ev = det["injecao"]["evidencias"][0]
         alertas.append({"alerta": "Texto no site tenta dar instruções à IA (tratado como dado, sem efeito na nota)",
-                        "fonte": "site", "url": ev["url"], "trecho": ev["trecho"]})
+                        "fonte": fonte_site, "url": ev["url"], "trecho": ev["trecho"]})
 
     # 4. Fontes externas
     externos, fontes_ext, lim_ext, alertas_ext = ({}, [], ["Fontes externas desligadas nesta execução."], [])
@@ -165,7 +245,7 @@ def _analisar(url, id_linha, usar_ia, usar_externas):
 
     # 5. IA
     if usar_ia:
-        ia = analyzer.extract_signals(info["url_normalizada"], textos_ia, det)
+        ia = analyzer.extract_signals(r["url_normalizada"], textos_ia, det)
     else:
         ia = {"status_ia": "desligada", "motivo": "IA desligada nesta execução", "dados": {},
               "descartados": [], "alertas_injecao": [], "modelo": "", "versao_prompt": analyzer.VERSAO_PROMPT}

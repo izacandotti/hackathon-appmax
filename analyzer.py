@@ -30,7 +30,7 @@ PASTA = Path(__file__).parent
 ARQUIVO_PROMPT = PASTA / "prompts" / "extracao.md"
 
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic").strip().lower()
-LLM_MODEL = os.getenv("LLM_MODEL", "claude-opus-5-5").strip()
+LLM_MODEL = os.getenv("LLM_MODEL", "claude-sonnet-5-5").strip()
 LLM_EFFORT = os.getenv("LLM_EFFORT", "low").strip()
 
 # Limita quantas chamadas de IA rodam ao mesmo tempo (o lote usa várias threads).
@@ -94,13 +94,15 @@ def _chamar_anthropic(mensagens):
     try:
         # Obs.: os modelos Claude atuais recusam "temperature" (erro 400).
         # A repetibilidade vem do prompt fixo, do effort baixo e da validação dos trechos.
-        resp = cliente.messages.create(
+        kwargs = dict(
             model=LLM_MODEL,
             max_tokens=16000,
             system=SYSTEM_PROMPT,
             messages=mensagens,
-            output_config={"effort": LLM_EFFORT},
         )
+        if LLM_EFFORT:
+            kwargs["output_config"] = {"effort": LLM_EFFORT}
+        resp = cliente.messages.create(**kwargs)
     except anthropic.RateLimitError:
         raise ErroIA("limite de requisições da IA (429)", temporario=True)
     except anthropic.APIStatusError as e:
@@ -167,13 +169,24 @@ def _normalizar(texto):
 
 
 def localizar_trecho(trecho, paginas_texto):
-    """Devolve a URL da página onde o trecho aparece (tolerando espaços), ou None."""
+    """
+    Devolve a URL da página onde o trecho aparece (tolerando espaços), ou None.
+    Se a IA juntou dois trechos reais com '...'/'…'/'[...]', só aceita se TODAS
+    as partes (com pelo menos 6 caracteres) existirem literalmente na mesma página.
+    """
     alvo = _normalizar(trecho).strip(" .…\"'")
     if len(alvo) < 3:
         return None
     for url, texto in paginas_texto:
-        if alvo in _normalizar(texto):
+        norm = _normalizar(texto)
+        if alvo in norm:
             return url
+    partes = [p.strip(" .…\"'") for p in re.split(r"\[\.\.\.\]|\.{3,}|…", alvo) if p.strip(" .…\"'")]
+    if len(partes) >= 2 and all(len(p) >= 6 for p in partes):
+        for url, texto in paginas_texto:
+            norm = _normalizar(texto)
+            if all(p in norm for p in partes):
+                return url
     return None
 
 

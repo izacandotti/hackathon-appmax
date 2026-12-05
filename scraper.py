@@ -16,12 +16,16 @@ lá na nota). Nunca inventar. Nunca contornar bloqueio.
 """
 
 import ipaddress
+import json
 import os
 import re
 import socket
 import statistics
+import threading
 import time
+import unicodedata
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib import robotparser
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
@@ -68,6 +72,27 @@ def evidencia(url, trecho, fonte="site"):
 # 1. Normalização da URL
 # ---------------------------------------------------------------------------
 
+def _limpar_texto_url(url_bruta):
+    """Remove sujeira comum de planilhas (aspas, espaços, pontuação nas bordas, esquemas mal digitados)."""
+    bruto = (url_bruta or "").replace("\u200b", "").replace("\ufeff", "").replace("\u00a0", " ").strip()
+    if not bruto:
+        return ""
+    # Se veio texto com URL embutida (ex.: "Site: https://loja.com.br" ou "Loja (www.loja.com.br)"), extrai o link.
+    if " " in bruto:
+        m = re.search(r"(?:https?://|www\.)\S+", bruto, re.I)
+        if m:
+            bruto = m.group(0)
+        else:
+            bruto = re.sub(r"\s+", "", bruto)
+    texto = bruto.strip(" \"'`<>()[]{};,|")
+    texto = texto.replace("\\", "/")
+    # Corrige esquemas duplicados ou mal digitados (htps://, https:/, http//, ttp://)
+    texto = re.sub(r"^(?:https?://)+", lambda m: "https://" if "https" in m.group(0).lower() else "http://", texto, flags=re.I)
+    texto = re.sub(r"^(?:ht+ps?|ttps?):/+", lambda m: "https://" if "s" in m.group(0).lower() else "http://", texto, flags=re.I)
+    texto = re.sub(r"^(https?)//+", r"\1://", texto, flags=re.I)
+    return texto
+
+
 def normalize_url(url_bruta):
     """
     Recebe o texto da planilha e devolve:
@@ -78,8 +103,7 @@ def normalize_url(url_bruta):
     """
     resultado = {"url_normalizada": "", "dominio": "", "tipo": "invalida",
                  "pagina_interna": None, "motivo": ""}
-    texto = (url_bruta or "").strip()
-    texto = re.sub(r"\s+", "", texto)  # espaços no meio da URL
+    texto = _limpar_texto_url(url_bruta)
 
     if not texto:
         resultado["motivo"] = "campo vazio"
@@ -128,7 +152,12 @@ def normalize_url(url_bruta):
     params = [(k, v) for k, v in parse_qsl(partes.query, keep_blank_values=True)
               if not k.lower().startswith("utm_") and k.lower() not in PARAMS_RASTREIO]
     caminho = partes.path or "/"
-    porta = f":{partes.port}" if partes.port and partes.port not in (80, 443) else ""
+    try:
+        porta_num = partes.port
+    except ValueError:
+        resultado["motivo"] = f"porta inválida na URL ({url_bruta!r})"
+        return resultado
+    porta = f":{porta_num}" if porta_num and porta_num not in (80, 443) else ""
     home = f"{esquema}://{host}{porta}/"
 
     resultado["dominio"] = dominio
@@ -185,9 +214,18 @@ def checar_host_publico(host):
             raise ErroColeta("invalida", f"{host} aponta para IP não público ({ip}); recusado")
 
 
-_sessao = requests.Session()
-_sessao.headers.update({"User-Agent": USER_AGENT,
-                        "Accept-Language": "pt-BR,pt;q=0.9"})
+_local_http = threading.local()
+
+
+def _obter_sessao():
+    """Uma requests.Session por thread (seguro para processamento em lote paralelo)."""
+    sessao = getattr(_local_http, "sessao", None)
+    if sessao is None:
+        sessao = requests.Session()
+        sessao.headers.update({"User-Agent": USER_AGENT,
+                               "Accept-Language": "pt-BR,pt;q=0.9"})
+        _local_http.sessao = sessao
+    return sessao
 
 
 def http_get(url, timeout=None, max_redirects=5, aceitar_json=False):
@@ -204,8 +242,8 @@ def http_get(url, timeout=None, max_redirects=5, aceitar_json=False):
             raise ErroColeta("invalida", f"redirecionou para esquema não permitido: {atual}")
         checar_host_publico(partes.hostname or "")
         try:
-            r = _sessao.get(atual, timeout=timeout, allow_redirects=False, stream=True,
-                            headers={"Accept": "application/json"} if aceitar_json else None)
+            r = _obter_sessao().get(atual, timeout=timeout, allow_redirects=False, stream=True,
+                                    headers={"Accept": "application/json"} if aceitar_json else None)
         except requests.exceptions.SSLError as e:
             raise ErroColeta("fora_do_ar", f"erro de certificado HTTPS ({type(e).__name__})")
         except requests.exceptions.Timeout:
@@ -243,13 +281,16 @@ def http_get(url, timeout=None, max_redirects=5, aceitar_json=False):
 
 
 _robots_cache = {}
+_robots_lock = threading.Lock()
 
 
 def robots_permite(url):
     """Lê o robots.txt do host (uma vez) e diz se nosso User-Agent pode acessar a URL."""
     partes = urlparse(url)
     base = f"{partes.scheme}://{partes.netloc}"
-    if base not in _robots_cache:
+    with _robots_lock:
+        rp = _robots_cache.get(base)
+    if rp is None:
         rp = robotparser.RobotFileParser()
         try:
             r = http_get(base + "/robots.txt", timeout=min(HTTP_TIMEOUT, 8))
@@ -259,23 +300,37 @@ def robots_permite(url):
                 rp.parse([])  # sem robots.txt = tudo permitido
         except ErroColeta:
             rp.parse([])
-        _robots_cache[base] = rp
-    return _robots_cache[base].can_fetch(USER_AGENT, url)
+        with _robots_lock:
+            _robots_cache[base] = rp
+    return rp.can_fetch(USER_AGENT, url)
 
 
-# Marcadores de página anti-robô. Só contam se a página tiver pouco texto,
-# porque muitos sites legítimos têm reCAPTCHA no formulário de contato.
-MARCADORES_CAPTCHA = ["cf-challenge", "challenge-platform", "px-captcha", "g-recaptcha",
-                      "hcaptcha", "attention required", "verify you are human",
-                      "access denied", "are you a robot", "captcha"]
+# Marcadores reais de página de desafio/bloqueio anti-robô.
+MARCADORES_CHALLENGE_FORTES = [
+    "cf-challenge", "/cdn-cgi/challenge-platform", "px-captcha",
+    "attention required! | cloudflare", "verify you are human",
+    "are you a robot", "enable javascript and cookies to continue",
+    "<title>just a moment...</title>", "<title>access denied</title>",
+]
+# Marcadores genéricos (muitas lojas VTEX/Shopify incluem reCAPTCHA invisível em scripts).
+MARCADORES_CAPTCHA_GENERICOS = ["g-recaptcha", "hcaptcha", "captcha"]
 
 
 def _parece_captcha(html):
     baixo = html.lower()
-    if not any(m in baixo for m in MARCADORES_CAPTCHA):
-        return None
-    if len(texto_visivel(html)) < 1500:
-        return next(m for m in MARCADORES_CAPTCHA if m in baixo)
+    txt = texto_visivel(html)
+    # 1. Marcadores fortes de página de bloqueio (só com pouco texto visível).
+    if len(txt) < 1500:
+        forte = next((m for m in MARCADORES_CHALLENGE_FORTES if m in baixo), None)
+        if forte:
+            return forte
+    # 2. Marcadores genéricos só contam em páginas pequenas sem cara de loja real.
+    if len(html) < 50_000 and len(txt) < 500:
+        tem_sinal_loja = any(p in baixo for p in ("r$", "comprar", "carrinho", "application/ld+json"))
+        if not tem_sinal_loja:
+            gen = next((m for m in MARCADORES_CAPTCHA_GENERICOS if m in baixo), None)
+            if gen:
+                return gen
     return None
 
 
@@ -342,29 +397,97 @@ def escolher_paginas_extras(html, url_base, dominio):
     return produto, institucional
 
 
+def _candidatas_home(url_info):
+    """
+    Gera variantes canônicas da home para lidar com URLs "sujas" da planilha
+    (ex.: 'usereserva.com' sem 'www.' quando a loja responde em 'https://www.usereserva.com/',
+    ou 'http://' quando a loja responde em 'https://'). Sempre na mesma marca/domínio.
+    """
+    principal = url_info["url_normalizada"]
+    partes = urlparse(principal)
+    host = (partes.hostname or "").lower()
+    dominio = url_info.get("dominio", "")
+    porta = f":{partes.port}" if partes.port and partes.port not in (80, 443) else ""
+
+    candidatas = [principal]
+    # Se veio em http://, tenta https:// também.
+    if partes.scheme == "http":
+        candidatas.append(f"https://{host}{porta}/")
+    # Alterna www. <-> apex (muitas lojas brasileiras só atendem em www.).
+    if host == dominio:
+        candidatas.append(f"https://www.{host}{porta}/")
+    elif host.startswith("www."):
+        candidatas.append(f"https://{host[4:]}{porta}/")
+    # Fallback para http:// apenas se https:// falhar (ex.: certificado quebrado / só HTTP).
+    if partes.scheme == "https":
+        candidatas.append(f"http://{host}{porta}/")
+        if host == dominio:
+            candidatas.append(f"http://www.{host}{porta}/")
+
+    vistos, unicas = set(), []
+    for u in candidatas:
+        if u not in vistos:
+            vistos.add(u)
+            unicas.append(u)
+    return unicas
+
+
 def fetch(url_info):
     """
     Baixa até MAX_PAGINAS páginas do site.
     Entrada: o dict de normalize_url (ou uma URL em texto).
-    Saída: {ok, status, motivo, paginas: [{url, html, status_http}], limitacoes}
+    Saída: {ok, status, motivo, url_final, paginas: [{url, html, status_http}], limitacoes}
     Nunca lança exceção: erros viram ok=False com status e motivo.
     """
     if isinstance(url_info, str):
         url_info = normalize_url(url_info)
-    saida = {"ok": False, "status": "", "motivo": "", "paginas": [], "limitacoes": []}
-    try:
-        home = baixar_pagina(url_info["url_normalizada"])
-    except ErroColeta as e:
-        # Se a home falhou por HTTPS, não tentamos "dar um jeito": registramos.
-        saida.update(status=e.status, motivo=e.motivo)
+    saida = {"ok": False, "status": "", "motivo": "", "url_final": url_info.get("url_normalizada", ""),
+             "paginas": [], "limitacoes": []}
+
+    home = None
+    primeiro_erro = None
+    candidatas = _candidatas_home(url_info)
+    for idx, candidata in enumerate(candidatas):
+        try:
+            home = baixar_pagina(candidata)
+            if idx > 0:
+                saida["limitacoes"].append(
+                    f"URL original ({url_info['url_normalizada']}) falhou ({primeiro_erro.motivo}); "
+                    f"site acessado via variante canônica {home['url']}."
+                )
+            break
+        except ErroColeta as e:
+            if primeiro_erro is None:
+                primeiro_erro = e
+            # Se robots.txt bloqueou explicitamente, não insistir em variantes.
+            if "robots.txt" in e.motivo:
+                break
+
+    if home is None:
+        saida.update(status=primeiro_erro.status, motivo=primeiro_erro.motivo)
         return saida
+
+    # Normaliza porta padrão :443/:80 se algum redirect devolveu explícito.
+    p_final = urlparse(home["url"])
+    if (p_final.scheme == "https" and p_final.port == 443) or (p_final.scheme == "http" and p_final.port == 80):
+        home["url"] = urlunparse((p_final.scheme, p_final.hostname, p_final.path or "/", "", p_final.query, ""))
+
+    saida["url_final"] = home["url"]
     saida["paginas"].append(home)
 
-    produto, institucional = escolher_paginas_extras(home["html"], home["url"], url_info["dominio"])
-    # Se a planilha já apontava para uma página interna, ela ocupa o lugar da de produto.
+    # Usa o domínio da URL final (ex.: hopelingerie.com.br -> hopeoficial.com.br) para achar links internos.
+    dom_final = _tld(urlparse(home["url"]).hostname or "").top_domain_under_public_suffix or url_info["dominio"]
+    produto, institucional = escolher_paginas_extras(home["html"], home["url"], dom_final)
+    # Se a planilha já apontava para uma página interna, tenta ela; se falhar, tenta a de produto da home.
+    extras = []
     if url_info.get("pagina_interna"):
-        produto = url_info["pagina_interna"]
-    for extra in (produto, institucional):
+        extras.append(url_info["pagina_interna"])
+    if produto and produto not in extras:
+        extras.append(produto)
+    if institucional and institucional not in extras:
+        extras.append(institucional)
+
+    for extra in extras:
         if len(saida["paginas"]) >= MAX_PAGINAS or not extra:
             continue
         if any(p["url"] == extra for p in saida["paginas"]):
@@ -381,8 +504,62 @@ def fetch(url_info):
 
 
 # ---------------------------------------------------------------------------
-# 3. Texto limpo
+# 3. Texto limpo e metadados públicos (JSON-LD / meta tags)
 # ---------------------------------------------------------------------------
+
+def _extrair_jsonld(soup):
+    """Lê blocos públicos Schema.org (<script type='application/ld+json'>)."""
+    itens = []
+    for tag in soup.find_all("script", attrs={"type": re.compile(r"ld\+json", re.I)}):
+        raw = (tag.string or tag.get_text() or "").strip()
+        if not raw:
+            continue
+        try:
+            obj = json.loads(raw)
+        except Exception:
+            continue
+        if isinstance(obj, list):
+            itens.extend(x for x in obj if isinstance(x, dict))
+        elif isinstance(obj, dict):
+            if isinstance(obj.get("@graph"), list):
+                itens.extend(x for x in obj["@graph"] if isinstance(x, dict))
+            itens.append(obj)
+    return itens
+
+
+def resumo_metadados(html):
+    """Extrai resumo textual de metadados públicos (<title>, meta description, OpenGraph e JSON-LD)."""
+    soup = BeautifulSoup(html, "lxml")
+    partes = []
+    if soup.title and soup.title.get_text(strip=True):
+        partes.append(f"Título: {soup.title.get_text(' ', strip=True)}")
+    for attr_name, attr_val in (("name", "description"), ("property", "og:title"), ("property", "og:description")):
+        tag = soup.find("meta", attrs={attr_name: attr_val})
+        if tag and tag.get("content"):
+            val = re.sub(r"\s+", " ", tag["content"]).strip()
+            if val and val not in " ".join(partes):
+                partes.append(f"{attr_val}: {val}")
+    for obj in _extrair_jsonld(soup)[:6]:
+        tipo = obj.get("@type", "")
+        campos = []
+        for k in ("name", "legalName", "description", "telephone", "email", "taxID"):
+            v = obj.get(k)
+            if isinstance(v, str) and v.strip():
+                campos.append(f"{k}: {v.strip()[:200]}")
+        addr = obj.get("address")
+        if isinstance(addr, dict):
+            end = ", ".join(str(addr.get(k, "")).strip() for k in ("streetAddress", "addressLocality", "addressRegion", "postalCode") if addr.get(k))
+            if end:
+                campos.append(f"endereço: {end}")
+        same_as = obj.get("sameAs")
+        if isinstance(same_as, list) and same_as:
+            campos.append("redes: " + ", ".join(str(x) for x in same_as[:8]))
+        elif isinstance(same_as, str) and same_as.strip():
+            campos.append(f"redes: {same_as.strip()}")
+        if campos:
+            partes.append(f"Schema({tipo}): " + " | ".join(campos))
+    return re.sub(r"\s+", " ", " ; ".join(partes)).strip()
+
 
 def texto_visivel(html):
     """Todo o texto visível da página (sem scripts/estilos), espaços normalizados."""
@@ -395,14 +572,19 @@ def texto_visivel(html):
 def texto_limpo(html, limite=LIMITE_TEXTO_IA):
     """
     Texto para a IA, no máximo `limite` caracteres.
-    Se passar do limite, guarda o começo (vitrine) e o fim (rodapé com CNPJ
-    e políticas), porque o rodapé costuma ter as informações de identificação.
+    Inclui metadados públicos (título, meta description, JSON-LD) quando úteis — especialmente
+    em lojas SPA/VTEX com pouco texto SSR — e preserva começo (vitrine) e fim (rodapé).
     """
     texto = texto_visivel(html)
-    if len(texto) <= limite:
-        return texto
+    meta = resumo_metadados(html)
+    if meta:
+        combinado = f"[METADADOS] {meta}\n{texto}" if texto else f"[METADADOS] {meta}"
+    else:
+        combinado = texto
+    if len(combinado) <= limite:
+        return combinado
     fim = limite // 4
-    return texto[: limite - fim - 7] + " [...] " + texto[-fim:]
+    return combinado[: limite - fim - 7] + " [...] " + combinado[-fim:]
 
 
 # ---------------------------------------------------------------------------
@@ -445,9 +627,25 @@ def validar_cnpj(cnpj):
 
 
 def _numero_br(valor):
-    """'1.234,56' -> 1234.56"""
+    """Converte '1.234,56', '59,90', '59.00', '1,234.56' ou '1.200' -> float."""
+    s = (valor or "").strip()
+    if not s:
+        return None
     try:
-        return float(valor.replace(".", "").replace(",", "."))
+        if "," in s and "." in s:
+            if s.rfind(",") > s.rfind("."):
+                s = s.replace(".", "").replace(",", ".")
+            else:
+                s = s.replace(",", "")
+        elif "," in s:
+            if re.search(r",\d{1,2}$", s):
+                s = s.replace(",", ".")
+            else:
+                s = s.replace(",", "")
+        elif "." in s:
+            if not re.fullmatch(r"\d+\.\d{2}", s):
+                s = s.replace(".", "")
+        return float(s)
     except ValueError:
         return None
 
@@ -570,6 +768,32 @@ def sinais_deterministicos(html, url):
                 politicas[chave] = evidencia(url, f"link '{a.get_text(' ', strip=True)[:60]}': {href}")
         if checkout_terceiro is None and re.search(r"pay\.hotmart|kiwify|eduzz|monetizze|mercadopago\.com\.br/checkout|pagseguro\.uol|pag\.ae|link\.mercadopago", h):
             checkout_terceiro = evidencia(url, f"link de checkout de terceiro: {href}")
+    # Dados estruturados públicos (Schema.org JSON-LD): ajuda muito em lojas SPA/VTEX.
+    for obj in _extrair_jsonld(soup):
+        same_as = obj.get("sameAs")
+        if isinstance(same_as, str):
+            same_as = [same_as]
+        if isinstance(same_as, list):
+            for href in same_as:
+                h = str(href).strip().lower()
+                for rede in ("instagram", "facebook", "tiktok", "youtube", "pinterest", "linkedin", "twitter", "x.com"):
+                    chave = rede.replace(".com", "")
+                    if chave not in redes and re.search(rf"(^|//|\.){re.escape(rede)}(\.com)?/", h):
+                        redes[chave] = evidencia(url, f"JSON-LD sameAs: {href}")
+        tax_id = obj.get("taxID")
+        if "cnpj" not in s and isinstance(tax_id, str) and validar_cnpj(tax_id):
+            add("cnpj", re.sub(r"\D", "", tax_id), evidencia(url, f"JSON-LD taxID: {tax_id}"))
+        tel = obj.get("telephone")
+        if "telefone_endereco" not in s and isinstance(tel, str) and tel.strip():
+            add("telefone_endereco", True, evidencia(url, f"JSON-LD telephone: {tel.strip()}"))
+        addr = obj.get("address")
+        if "telefone_endereco" not in s and isinstance(addr, dict) and (addr.get("streetAddress") or addr.get("postalCode")):
+            end = ", ".join(str(addr.get(k, "")).strip() for k in ("streetAddress", "addressLocality", "postalCode") if addr.get(k))
+            add("telefone_endereco", True, evidencia(url, f"JSON-LD address: {end}"))
+        em = obj.get("email")
+        if "email" not in s and isinstance(em, str) and "@" in em:
+            add("email", True, evidencia(url, f"JSON-LD email: {em.strip()}"))
+
     if whatsapp:
         add("whatsapp", True, whatsapp)
     if redes:
@@ -579,9 +803,9 @@ def sinais_deterministicos(html, url):
     if checkout_terceiro:
         add("checkout_terceiro", True, checkout_terceiro)
 
-    # Preços (R$ 1.234,56): mínimo, mediana, máximo
+    # Preços (R$ 1.234,56 ou R$ 59.00): mínimo, mediana, máximo
     precos, ev_precos = [], []
-    for m in re.finditer(r"R\$\s?(\d{1,3}(?:\.\d{3})*(?:,\d{2})?|\d+(?:,\d{2})?)", texto):
+    for m in re.finditer(r"R\$\s?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)", texto):
         v = _numero_br(m.group(1))
         if v and 0.5 <= v <= 1_000_000:
             precos.append(v)
@@ -590,6 +814,7 @@ def sinais_deterministicos(html, url):
     if precos:
         add("precos", {"min": min(precos), "mediana": round(statistics.median(precos), 2),
                        "max": max(precos), "qtd": len(precos)}, ev_precos)
+        s["_precos_lista"] = {"valor": precos, "evidencias": []}
 
     # Tamanho do catálogo: número declarado ("1.234 produtos") ou mínimo por links
     m, ev = _primeira(r"(\d{1,3}(?:\.\d{3})+|\d{2,6})\s+(?:produtos|itens|resultados)\b", texto, url)
@@ -640,6 +865,8 @@ def combinar_sinais(lista):
             v_atual, v_novo = atual["valor"], sinal["valor"]
             if nome == "_tamanho_texto":
                 atual["valor"] = v_atual + v_novo
+            elif nome == "_precos_lista":
+                atual["valor"] = list(v_atual) + list(v_novo)
             elif isinstance(v_atual, list):
                 atual["valor"] = sorted(set(v_atual) | set(v_novo))
                 atual["evidencias"] += sinal["evidencias"]
@@ -649,10 +876,7 @@ def combinar_sinais(lista):
             elif nome == "parcelamento_max" and v_novo > v_atual:
                 final[nome] = {"valor": v_novo, "evidencias": list(sinal["evidencias"])}
             elif nome == "precos":
-                atual["valor"] = {"min": min(v_atual["min"], v_novo["min"]),
-                                  "max": max(v_atual["max"], v_novo["max"]),
-                                  "mediana": v_atual["mediana"],
-                                  "qtd": v_atual["qtd"] + v_novo["qtd"]}
+                atual["evidencias"] += sinal["evidencias"]
             elif nome == "tamanho_catalogo":
                 # declarado vence "mínimo por links"; entre iguais, o maior
                 if (v_novo["tipo"] == "declarado" and v_atual["tipo"] != "declarado") or (
@@ -662,4 +886,349 @@ def combinar_sinais(lista):
                 atual["valor"] = v_atual and v_novo
             atual = final[nome]
             atual["evidencias"] = atual["evidencias"][:3]
+    if "precos" in final and "_precos_lista" in final and final["_precos_lista"]["valor"]:
+        todos = final["_precos_lista"]["valor"]
+        final["precos"]["valor"] = {
+            "min": min(todos),
+            "mediana": round(statistics.median(todos), 2),
+            "max": max(todos),
+            "qtd": len(todos),
+        }
     return final
+
+
+# ---------------------------------------------------------------------------
+# 5. Fontes externas públicas (Etapa B: BrasilAPI/CNPJá, RDAP/Wayback, Procon-SP, Safe Browsing)
+# ---------------------------------------------------------------------------
+
+PASTA_CACHE = Path(__file__).parent / "cache"
+_cache_lock = threading.Lock()
+_procon_mem = None
+_procon_lock = threading.Lock()
+
+
+def _cache_ler(chave):
+    arq = PASTA_CACHE / f"{re.sub(r'[^a-zA-Z0-9._-]', '_', chave)}.json"
+    with _cache_lock:
+        if arq.exists():
+            try:
+                return json.loads(arq.read_text(encoding="utf-8"))
+            except Exception:
+                return None
+    return None
+
+
+def _cache_salvar(chave, dados):
+    arq = PASTA_CACHE / f"{re.sub(r'[^a-zA-Z0-9._-]', '_', chave)}.json"
+    with _cache_lock:
+        PASTA_CACHE.mkdir(parents=True, exist_ok=True)
+        arq.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _norm_ascii(texto):
+    decomp = unicodedata.normalize("NFKD", str(texto or ""))
+    return "".join(c for c in decomp if not unicodedata.combining(c)).lower()
+
+
+def _meses_desde(dt_iso):
+    """Converte ISO 'YYYY-MM-DD...' ou timestamp Wayback 'YYYYMMDD...' em idade em meses."""
+    s = str(dt_iso or "").strip()
+    if not s:
+        return None
+    dt = None
+    if re.fullmatch(r"\d{8,14}", s):
+        try:
+            dt = datetime.strptime(s[:8], "%Y%m%d").replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    else:
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            try:
+                dt = datetime.strptime(s[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            except ValueError:
+                return None
+    delta_dias = (datetime.now(timezone.utc) - dt).days
+    return max(0, round(delta_dias / 30.44))
+
+
+def _comparar_marca(dominio, titulo, razao, fantasia):
+    """Verifica se razão social/fantasia bate com a raiz do domínio ou título da loja."""
+    raiz = _norm_ascii(_tld(dominio or "").domain)
+    emp = _norm_ascii(f"{razao or ''} {fantasia or ''}")
+    emp_compacto = re.sub(r"[^a-z0-9]", "", emp)
+    if not emp_compacto:
+        return False, False
+    dom_ok = bool(len(raiz) >= 3 and raiz in emp_compacto)
+    if not dom_ok and len(raiz) >= 5:
+        # Ex.: "lojasrenner" vs "LOJAS RENNER S.A." ou "insiderstore" vs "INSIDER"
+        prefixo = raiz[:5]
+        dom_ok = prefixo in emp_compacto
+    tokens_titulo = [t for t in re.findall(r"[a-z0-9]{4,}", _norm_ascii(titulo))
+                     if t not in ("loja", "oficial", "online", "site", "brasil", "store", "home", "compre")]
+    bate_titulo = any(t in emp_compacto for t in tokens_titulo[:4])
+    return (dom_ok or bate_titulo), dom_ok
+
+
+def _consultar_cnpj(cnpj, dominio, titulo):
+    """Consulta BrasilAPI CNPJ com fallback para CNPJá aberta (com cache em disco)."""
+    digitos = re.sub(r"\D", "", cnpj or "")
+    if len(digitos) != 14:
+        return None, None
+    cache = _cache_ler(f"cnpj_{digitos}")
+    if cache is None:
+        url_ba = f"https://brasilapi.com.br/api/cnpj/v1/{digitos}"
+        dados = None
+        try:
+            r = http_get(url_ba, timeout=min(HTTP_TIMEOUT, 10), aceitar_json=True)
+            if r.status_code == 200:
+                j = r.json()
+                dados = {
+                    "ok": True,
+                    "fonte": "BrasilAPI CNPJ",
+                    "url": url_ba,
+                    "razao_social": j.get("razao_social") or "",
+                    "nome_fantasia": j.get("nome_fantasia") or "",
+                    "situacao": j.get("descricao_situacao_cadastral") or "",
+                    "porte": j.get("porte") or "",
+                    "abertura": j.get("data_inicio_atividade") or "",
+                    "cnae": j.get("cnae_fiscal_descricao") or "",
+                }
+            elif r.status_code == 404:
+                dados = {"ok": False, "motivo": "CNPJ não encontrado na BrasilAPI (HTTP 404)"}
+        except (ErroColeta, ValueError):
+            dados = None
+
+        if dados is None:
+            url_ca = f"https://open.cnpja.com/office/{digitos}"
+            try:
+                r2 = http_get(url_ca, timeout=min(HTTP_TIMEOUT, 10), aceitar_json=True)
+                if r2.status_code == 200:
+                    j2 = r2.json()
+                    comp = j2.get("company") or {}
+                    dados = {
+                        "ok": True,
+                        "fonte": "CNPJá",
+                        "url": url_ca,
+                        "razao_social": comp.get("name") or "",
+                        "nome_fantasia": j2.get("alias") or "",
+                        "situacao": (j2.get("status") or {}).get("text") or "",
+                        "porte": (comp.get("size") or {}).get("acronym") or (comp.get("size") or {}).get("text") or "",
+                        "abertura": j2.get("founded") or "",
+                        "cnae": (j2.get("mainActivity") or {}).get("text") or "",
+                    }
+                else:
+                    dados = {"ok": False, "motivo": f"CNPJ não consultado (BrasilAPI/CNPJá HTTP {r2.status_code})"}
+            except (ErroColeta, ValueError) as e:
+                dados = {"ok": False, "motivo": f"falha ao consultar CNPJ ({e})"}
+        _cache_salvar(f"cnpj_{digitos}", dados)
+        cache = dados
+
+    if not cache.get("ok"):
+        return None, cache.get("motivo")
+
+    bate, dom_ok = _comparar_marca(dominio, titulo, cache.get("razao_social"), cache.get("nome_fantasia"))
+    valor = {
+        "razao_social": cache.get("razao_social", ""),
+        "nome_fantasia": cache.get("nome_fantasia", ""),
+        "situacao": str(cache.get("situacao", "")).upper(),
+        "porte": cache.get("porte", ""),
+        "abertura": cache.get("abertura", ""),
+        "cnae": cache.get("cnae", ""),
+        "bate_marca": bate,
+        "dominio_no_nome": dom_ok,
+    }
+    trecho = (f"{valor['razao_social']} (fantasia: {valor['nome_fantasia'] or '-'}) | "
+              f"Situação: {valor['situacao']} | Porte: {valor['porte'] or '-'} | Abertura: {valor['abertura'] or '-'}")
+    ev = evidencia(cache["url"], trecho, fonte=cache["fonte"])
+    return {"valor": valor, "evidencias": [ev], "_fonte": cache["fonte"]}, None
+
+
+def _consultar_idade_dominio(dominio):
+    """Consulta idade do domínio via RDAP, com fallback para Wayback Machine CDX."""
+    if not dominio:
+        return None, None
+    cache = _cache_ler(f"idade_{dominio}")
+    if cache is None:
+        dados = None
+        url_rdap = f"https://rdap.registro.br/domain/{dominio}" if dominio.endswith(".br") else f"https://rdap.org/domain/{dominio}"
+        try:
+            r = http_get(url_rdap, timeout=min(HTTP_TIMEOUT, 8), aceitar_json=True)
+            if r.status_code == 200:
+                j = r.json()
+                reg = next((e.get("eventDate") for e in (j.get("events") or [])
+                            if str(e.get("eventAction", "")).lower() == "registration"), None)
+                if reg:
+                    dados = {"ok": True, "fonte": "RDAP", "url": url_rdap, "data_ref": reg,
+                             "detalhe": f"RDAP registration: {reg[:10]}"}
+        except (ErroColeta, ValueError):
+            dados = None
+
+        if dados is None:
+            url_wb = f"https://web.archive.org/cdx/search/cdx?url={dominio}&output=json&fl=timestamp&limit=1"
+            try:
+                r2 = http_get(url_wb, timeout=min(HTTP_TIMEOUT, 10), aceitar_json=True)
+                if r2.status_code == 200:
+                    linhas = r2.json()
+                    if isinstance(linhas, list) and len(linhas) >= 2 and linhas[1]:
+                        ts = str(linhas[1][0])
+                        data_fmt = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}" if len(ts) >= 8 else ts
+                        dados = {"ok": True, "fonte": "Wayback Machine", "url": url_wb, "data_ref": ts,
+                                 "detalhe": f"captura mais antiga no Wayback Machine: {data_fmt} (RDAP indisponível)"}
+                    else:
+                        dados = {"ok": False, "motivo": "domínio sem registro no RDAP e sem histórico no Wayback Machine"}
+                else:
+                    dados = {"ok": False, "motivo": f"RDAP indisponível e Wayback retornou HTTP {r2.status_code}"}
+            except (ErroColeta, ValueError) as e:
+                dados = {"ok": False, "motivo": f"RDAP/Wayback indisponíveis ({e})"}
+        _cache_salvar(f"idade_{dominio}", dados)
+        cache = dados
+
+    if not cache.get("ok"):
+        return None, cache.get("motivo")
+    meses = _meses_desde(cache.get("data_ref"))
+    if meses is None:
+        return None, "não foi possível calcular idade do domínio"
+    ev = evidencia(cache["url"], f"{cache['detalhe']} (~{meses} meses)", fonte=cache["fonte"])
+    return {"valor": meses, "evidencias": [ev], "_fonte": cache["fonte"]}, None
+
+
+def _carregar_procon():
+    """Baixa a lista Procon-SP 'Evite esses Sites' uma única vez e guarda em cache/procon_evite.json."""
+    global _procon_mem
+    with _procon_lock:
+        if _procon_mem is not None:
+            return _procon_mem
+        cache = _cache_ler("procon_evite")
+        if cache and cache.get("ok"):
+            _procon_mem = cache
+            return cache
+        url_api = "https://sistemas.procon.sp.gov.br/evitesite/list/evitesite.php?action=list&jtStartIndex=0&jtPageSize=500&jtSorting=strSite%20ASC"
+        try:
+            checar_host_publico("sistemas.procon.sp.gov.br")
+            r = _obter_sessao().post(url_api, timeout=min(HTTP_TIMEOUT, 12))
+            if r.status_code == 200:
+                j = r.json()
+                regs = j.get("Records") or []
+                por_dom, por_cnpj = {}, {}
+                for rec in regs:
+                    site = str(rec.get("strSite") or "").strip().lower()
+                    cnpj_rec = re.sub(r"\D", "", str(rec.get("strCNPJ") or ""))
+                    item = {
+                        "site": site,
+                        "empresa": str(rec.get("strEmpresa") or "").strip(),
+                        "cnpj": cnpj_rec,
+                        "inclusao": str(rec.get("dtInclusao") or "").strip(),
+                    }
+                    ext = _tld(site)
+                    if ext.domain and ext.suffix:
+                        por_dom[f"{ext.domain}.{ext.suffix}"] = item
+                    if len(cnpj_rec) == 14:
+                        por_cnpj[cnpj_rec] = item
+                cache = {"ok": True, "total": len(regs), "por_dom": por_dom, "por_cnpj": por_cnpj}
+                _cache_salvar("procon_evite", cache)
+                _procon_mem = cache
+                return cache
+            return {"ok": False, "motivo": f"Procon-SP retornou HTTP {r.status_code}"}
+        except Exception as e:
+            return {"ok": False, "motivo": f"Procon-SP indisponível ({type(e).__name__})"}
+
+
+def _consultar_safe_browsing(url_alvo):
+    """Consulta Google Safe Browsing somente se SAFE_BROWSING_API_KEY estiver configurada."""
+    chave = os.getenv("SAFE_BROWSING_API_KEY", "").strip()
+    if not chave:
+        return None, "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
+    try:
+        endpoint = f"https://safebrowsing.googleapis.com/v4/threatMatches:find?key={chave}"
+        payload = {
+            "client": {"clientId": "raiox360-hackathon", "clientVersion": "1.0"},
+            "threatInfo": {
+                "threatTypes": ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"],
+                "platformTypes": ["ANY_PLATFORM"],
+                "threatEntryTypes": ["URL"],
+                "threatEntries": [{"url": url_alvo}],
+            },
+        }
+        r = _obter_sessao().post(endpoint, json=payload, timeout=min(HTTP_TIMEOUT, 8))
+        if r.status_code != 200:
+            return None, f"Google Safe Browsing retornou HTTP {r.status_code}."
+        matches = (r.json() or {}).get("matches") or []
+        if matches:
+            tipos = sorted({m.get("threatType", "AMEAÇA") for m in matches})
+            ev = evidencia("https://safebrowsing.google.com/", f"Ameaças detectadas: {', '.join(tipos)}", fonte="Google Safe Browsing")
+            return {"valor": {"ameacas": tipos}, "evidencias": [ev], "_fonte": "Google Safe Browsing"}, None
+        ev = evidencia("https://safebrowsing.google.com/", "Nenhuma ameaça registrada", fonte="Google Safe Browsing")
+        return {"valor": {"ameacas": []}, "evidencias": [ev], "_fonte": "Google Safe Browsing"}, None
+    except Exception as e:
+        return None, f"Google Safe Browsing falhou ({type(e).__name__})."
+
+
+def consultar_fontes_externas(info, s):
+    """
+    Consulta BrasilAPI/CNPJá, RDAP/Wayback, Procon-SP e (se houver chave) Safe Browsing.
+    Devolve (sinais_externos, fontes_consultadas, limitacoes, alertas).
+    """
+    externos, fontes, limitacoes, alertas = {}, [], [], []
+    dominio = info.get("dominio") or ""
+    url_norm = info.get("url_normalizada") or ""
+    cnpj = (s.get("cnpj") or {}).get("valor") if isinstance(s, dict) else None
+    titulo = (s.get("titulo") or {}).get("valor", "") if isinstance(s, dict) else ""
+
+    # 1. BrasilAPI / CNPJá (somente quando há CNPJ válido encontrado no site)
+    if cnpj:
+        res_cnpj, err_cnpj = _consultar_cnpj(cnpj, dominio, titulo)
+        if res_cnpj:
+            fonte_c = res_cnpj.pop("_fonte")
+            externos["cnpj_dados"] = res_cnpj
+            fontes.append(fonte_c)
+        elif err_cnpj:
+            limitacoes.append(f"Consulta de CNPJ ({cnpj}): {err_cnpj}")
+
+    # 2. Idade do domínio (RDAP + fallback Wayback Machine)
+    res_idade, err_idade = _consultar_idade_dominio(dominio)
+    if res_idade:
+        fonte_i = res_idade.pop("_fonte")
+        externos["idade_dominio_meses"] = res_idade
+        fontes.append(fonte_i)
+    elif err_idade:
+        limitacoes.append(f"Idade do domínio ({dominio}): {err_idade}")
+
+    # 3. Procon-SP "Evite esses Sites"
+    procon = _carregar_procon()
+    if procon.get("ok"):
+        fontes.append("Procon-SP")
+        match = procon["por_dom"].get(dominio) or (procon["por_cnpj"].get(cnpj) if cnpj else None)
+        url_procon = "https://sistemas.procon.sp.gov.br/evitesite/list/evitesites.php"
+        if match:
+            trecho = (f"Listado no Procon-SP 'Evite esses Sites': {match['site']} — "
+                      f"{match['empresa']} (CNPJ {match['cnpj'] or '-'}, inclusão {match['inclusao']})")
+            ev = evidencia(url_procon, trecho, fonte="Procon-SP")
+            externos["procon"] = {"valor": {"encontrado": True, **match}, "evidencias": [ev]}
+            externos["reputacao_resumo"] = {
+                "valor": {"fonte": "Procon-SP", "encontrado": True, **match},
+                "evidencias": [ev],
+            }
+            alertas.append({"alerta": "Site/CNPJ presente na lista Procon-SP 'Evite esses Sites'",
+                            "fonte": "Procon-SP", "url": url_procon, "trecho": trecho})
+        else:
+            externos["procon"] = {"valor": {"encontrado": False}, "evidencias": []}
+    else:
+        limitacoes.append(procon.get("motivo", "Procon-SP indisponível."))
+
+    # 4. Safe Browsing (opcional, só se houver chave)
+    res_sb, err_sb = _consultar_safe_browsing(url_norm)
+    if res_sb:
+        fonte_sb = res_sb.pop("_fonte")
+        externos["safe_browsing"] = res_sb
+        fontes.append(fonte_sb)
+        if res_sb["valor"].get("ameacas"):
+            alertas.append({"alerta": f"Google Safe Browsing sinalizou: {', '.join(res_sb['valor']['ameacas'])}",
+                            "fonte": fonte_sb, "url": url_norm, "trecho": res_sb["evidencias"][0]["trecho"]})
+    elif err_sb:
+        limitacoes.append(err_sb)
+
+    return externos, sorted(set(fontes)), limitacoes, alertas
