@@ -1,6 +1,6 @@
 # Fontes de dados — Raio-X 360
 
-Pesquisa feita em 05/12/2026. **Nenhum endpoint abaixo foi testado do ambiente onde este kit foi gerado** (a rede de lá bloqueia chamadas externas). O Integrante 1 deve validar cada um no computador do time nos primeiros minutos do Desenvolver e marcar a coluna "Testado".
+Pesquisa feita em 05/12/2026. **Nenhum endpoint abaixo foi testado do ambiente onde este kit foi gerado**. O Integrante 1 deve validar cada um no computador do time nos primeiros minutos do Desenvolver e marcar a coluna "Testado".
 
 Regras gerais (valem para todas as fontes):
 
