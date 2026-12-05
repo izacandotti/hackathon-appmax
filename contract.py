@@ -37,6 +37,7 @@ CAMPOS = [
     "nivel_risco",            # ok | revisao_humana | bloqueado
     "politica_achados",       # "id: frase | id: frase"
     "politica_evidencias",    # "trecho (url) | trecho (url)"
+    "politica_cobertura",     # dict: fontes verificadas (home, menu, sitemap com N URLs)
     "squad", "justificativa_squad",
     "produtos_ordenados",     # lista: [{"produto", "pontos", "sinais"}]
     "pontos_suporte",         # lista: [{"ponto", "tipo": "fato|hipotese", "evidencia"}]
@@ -58,6 +59,7 @@ def resultado_vazio(id_linha, url_original):
         "motivo_erro": "",
         "politica_achados": "",
         "politica_evidencias": "",
+        "politica_cobertura": {},
         "produtos_ordenados": [],
         "pontos_suporte": [],
         "alertas": [],

@@ -114,3 +114,22 @@ A classificação de risco por política de produtos segue as páginas oficiais 
 | **Menção à Appmax ("parceiro oficial Appmax", etc.)** | **Sempre** revisão humana (`uso_nome_appmax`) | `revisao_humana` (3/5) | **Nunca bloqueia automaticamente:** só a própria Appmax consegue confirmar se existe parceria ou contrato ativo com a loja. |
 | **Item proibido isolado em catálogo majoritariamente permitido** | Bloqueado com aviso específico | `bloqueado` (5/5) | Mantém o bloqueio preventivo, mas destaca no alerta: *"item isolado: [nome]; o restante do catálogo é permitido"*, permitindo negociação/remoção pontual pelo time comercial. |
 | **Termo proibido em artigo de blog ou texto informativo (`vende = nao`)** | Permitido | `ok` (0/5) | URLs de blog/artigos são ignoradas nos candidatos e menções sem intenção de venda não geram bloqueio. |
+
+
+## Política: cobertura da checagem
+
+Ler apenas a home e até 2 páginas internas não é suficiente para detectar itens restritos ou proibidos escondidos no catálogo de lojas grandes (como **patinetes elétricos** no catálogo da Netshoes). Para resolver esse limite sem alterar notas de potencial, squad ou ordenação da fila, a checagem de política passou a combinar **três camadas de varredura** + **confirmação controlada**:
+
+1. **Home e páginas iniciais:** análise textual e contextual pela IA + candidatos determinísticos.
+2. **Menu completo da home (`scraper.extrair_links_menu`):** extração de texto e `href` de **todos** os links do mesmo domínio presentes no HTML da home, incluindo menus recolhidos/ocultos.
+3. **Sitemap (`scraper.coletar_sitemap` + `scoring.priorizar_subsitemaps`):**
+   - Lê `robots.txt` (respeitando rigorosamente diretivas `Disallow` tanto na seleção de URLs quanto na coleta) e extrai as diretivas `Sitemap:` (com fallback para `/sitemap.xml`).
+   - Em sitemaps-índice, segue até no máximo **5 arquivos** e **20.000 URLs** (com timeout e cache em disco em `cache/sitemap_{dominio}.json`), priorizando sub-sitemaps cujo caminho indica categorias sensíveis da política (no máximo 1 por `id_politica` primeiro, ignorando `/blog/`, `/artigos/`, `/noticias/`).
+   - Aplica as palavras-chave e `excecoes` de `config/policies.json` sobre os **segmentos de caminho da URL** (sem acento, minúsculas, fronteira de palavra).
+4. **Confirmação controlada (`scraper.baixar_pagina_confirmacao` + `analyzer.confirmar_politica_catalogo`):**
+   - Para cada `id_politica` com indício novo no catálogo, tenta baixar no máximo **1 página** de categoria ou produto, respeitando `robots.txt` e HTTP `429` (aguarda `Retry-After` limitado a 3 s e desiste após 1 nova tentativa).
+   - Se a página for baixada, a IA classifica com trecho literal conferido.
+   - **Se a página não puder ser baixada** (ex.: HTTP 403 em páginas internas da Netshoes), o achado vale como evidência pela própria URL do catálogo (`"URL do catálogo: netshoes.com.br/p/patinete-eletrico-..."`), **sempre** com nível `revisao_humana`, **nunca** `bloqueado`.
+5. **Item isolado no catálogo:** quando os itens encontrados representam uma fração pequena do catálogo (< 15% das URLs ou nicho pontual em loja departamental), o alerta informa explicitamente `"item isolado no catálogo: <item>"` para que a revisão humana decida.
+6. **Transparência de cobertura (`politica_cobertura`):** todo resultado registra exatamente onde a política foi verificada e exibe na tela de Risco: *"Política verificada em: home, menu e sitemap (N URLs)"*. Se o sitemap não existir ou falhar, registra a limitação *"Catálogo verificado só parcialmente"* — nunca afirmando *"nenhum produto restrito"* sem declarar o alcance real da checagem.
+7. **Premissa corrigida:** o kit oficial **não** proíbe produtos com bateria; `"materiais perigosos"` existe apenas como referência internacional (zona cinzenta para inflamáveis/químicos industriais), sem nenhum bloqueio por bateria.

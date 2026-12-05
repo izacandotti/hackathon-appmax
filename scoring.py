@@ -16,6 +16,7 @@ import re
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import parse_qsl, unquote, urlparse
 
 PASTA_CONFIG = Path(__file__).parent / "config"
 
@@ -177,8 +178,8 @@ def fit_portfolio(s, derivados=None):
 
 _ROTAS_IGNORADAS_POLITICA = (
     "/blog", "/artigo", "/artigos", "/post/", "/posts/", "/noticias",
-    "/materias", "/guia/", "/dicas/", "/politica-de-privacidade",
-    "/privacidade", "/termos-de-uso", "/termos", "/lgpd",
+    "/materias", "/guia/", "/dicas/", "/como-tomar", "/como-usar",
+    "/politica-de-privacidade", "/privacidade", "/termos-de-uso", "/termos", "/lgpd",
 )
 
 _ROTULOS_CURTOS_POLITICA = {
@@ -254,6 +255,250 @@ def _contexto_tem_excecao(norm_texto, inicio, fim, excecoes):
     return False
 
 
+def _url_curta_catalogo(url):
+    """'https://www.netshoes.com.br/p/patinete-eletrico-...' -> 'netshoes.com.br/p/patinete-eletrico-...'"""
+    u = str(url or "").strip()
+    u = re.sub(r"^https?://", "", u, flags=re.I)
+    u = re.sub(r"^www\.", "", u, flags=re.I)
+    return u[:160]
+
+
+def extrair_segmentos_url(url):
+    """
+    Extrai os segmentos de caminho (e termos de busca em query como q= ou tipo-de-produto=)
+    de uma URL, sem acento e em minúsculas, separados por espaço para busca por fronteira.
+    """
+    partes = urlparse(str(url or "").strip())
+    caminho = unquote(partes.path or "")
+    pedacos = [seg for seg in caminho.split("/") if seg]
+    if partes.query:
+        for k, v in parse_qsl(partes.query, keep_blank_values=False):
+            if k.lower() in ("q", "busca", "search", "categoria", "category", "tipo-de-produto", "departamento"):
+                pedacos.append(unquote(v))
+    texto_bruto = " / ".join(pedacos)
+    texto_norm = _sem_acentos_1para1(texto_bruto)
+    texto_tokens = re.sub(r"[-_+./?&=%]+", " ", texto_norm)
+    texto_tokens = re.sub(r"\s+", " ", texto_tokens).strip()
+    return texto_bruto, texto_tokens
+
+
+def buscar_politica_em_url(url, texto_link=""):
+    """
+    Procura palavras de config/policies.json (respeitando excecoes) nos segmentos de caminho
+    da URL (e opcionalmente no texto de um link de menu), sem acento e em minúsculas.
+    Retorna lista de achados ordenados por especificidade (frases maiores primeiro).
+    """
+    if _eh_url_ignorada_politica(url):
+        return []
+    _, seg_tokens = extrair_segmentos_url(url)
+    txt_norm = _sem_acentos_1para1(texto_link or "")
+    txt_tokens = re.sub(r"[^a-z0-9]+", " ", txt_norm).strip()
+    combinado = f"{seg_tokens} {txt_tokens}".strip()
+    if not combinado:
+        return []
+
+    achados = []
+    for nivel, grupo, eh_ref_int in _todos_grupos_politica():
+        excecoes = grupo.get("excecoes") or []
+        if any(
+            re.search(rf"(?<!\w){re.escape(_sem_acentos_1para1(exc.strip()))}(?!\w)", combinado)
+            for exc in excecoes if exc and exc.strip()
+        ):
+            continue
+        melhor = None
+        for palavra in grupo.get("palavras", []):
+            p = palavra.strip()
+            if not p:
+                continue
+            p_norm = _sem_acentos_1para1(p)
+            p_tokens = re.sub(r"[^a-z0-9]+", " ", p_norm).strip()
+            if not p_tokens:
+                continue
+            if re.search(rf"(?<!\w){re.escape(p_tokens)}(?!\w)", combinado):
+                esp = len(p_tokens.split())
+                if melhor is None or esp > melhor["especificidade"]:
+                    melhor = {
+                        "nivel": nivel,
+                        "id": grupo["id"],
+                        "palavra": p,
+                        "url": url,
+                        "descricao": grupo.get("descricao", ""),
+                        "referencia_internacional": eh_ref_int,
+                        "especificidade": esp,
+                    }
+        if melhor:
+            achados.append(melhor)
+    return achados
+
+
+def priorizar_subsitemaps(urls_subsitemaps, max_arquivos=5):
+    """
+    Dado um sitemap-índice com muitos arquivos, seleciona até `max_arquivos` (5),
+    priorizando sub-sitemaps cujo caminho já indica categoria da política
+    (no máximo 1 por id_politica primeiro: restrito/proibido/zona_cinzenta) e
+    completando com sub-sitemaps gerais de catálogo (ignorando blog/artigos).
+    """
+    validos = [u for u in (urls_subsitemaps or []) if not _eh_url_ignorada_politica(u)]
+    if len(validos) <= max_arquivos:
+        return validos
+
+    prio_ordem = {"restrito": 0, "proibido": 1, "zona_cinzenta": 2}
+    por_id = {}
+    gerais = []
+    for u in validos:
+        hits = buscar_politica_em_url(u)
+        if hits:
+            hits.sort(key=lambda h: (prio_ordem.get(h["nivel"], 3), -h["especificidade"]))
+            h0 = hits[0]
+            if h0["id"] not in por_id:
+                por_id[h0["id"]] = (prio_ordem.get(h0["nivel"], 3), u)
+            else:
+                gerais.append(u)
+        else:
+            gerais.append(u)
+
+    selecionados = [u for _, u in sorted(por_id.values(), key=lambda x: x[0])][:max_arquivos]
+    if len(selecionados) < max_arquivos:
+        for u in gerais:
+            if u not in selecionados:
+                selecionados.append(u)
+                if len(selecionados) >= max_arquivos:
+                    break
+    return selecionados
+
+
+def candidatos_catalogo_politica(links_menu, urls_sitemap, total_urls_catalogo=None, total_sub_sitemaps=0):
+    """
+    Varre todos os links da home/menu e URLs do sitemap contra config/policies.json.
+    Agrupa por id_politica, escolhe a URL mais específica de cada indício e calcula
+    se trata de 'item isolado no catálogo' (fração pequena do catálogo).
+    Devolve dict {id_politica: {...}}.
+    """
+    agregado = {}
+
+    def _registrar(url, texto_link, origem):
+        hits = buscar_politica_em_url(url, texto_link=texto_link)
+        for h in hits:
+            rid = h["id"]
+            # Pontuação de representatividade da URL escolhida para evidência/confirmação:
+            # prefere termo mais específico (ex. 'patinete elétrico' > 'patinete'), sitemap e URL sem query de busca
+            tem_query = "?" in str(url)
+            eh_produto_ou_cat = 1 if not tem_query else 0
+            eh_sitemap = 1 if origem == "sitemap" else 0
+            score_url = (h["especificidade"], eh_produto_ou_cat, eh_sitemap)
+
+            atual = agregado.get(rid)
+            if atual is None:
+                agregado[rid] = {
+                    "id": rid,
+                    "nivel": h["nivel"],
+                    "palavra": h["palavra"],
+                    "url": url,
+                    "origem": origem,
+                    "texto_link": texto_link or "",
+                    "descricao": h["descricao"],
+                    "referencia_internacional": h["referencia_internacional"],
+                    "urls_match": {url},
+                    "origens": {origem},
+                    "_score_url": score_url,
+                }
+            else:
+                atual["urls_match"].add(url)
+                atual["origens"].add(origem)
+                if score_url > atual["_score_url"]:
+                    atual.update(
+                        palavra=h["palavra"],
+                        url=url,
+                        origem=origem,
+                        texto_link=texto_link or "",
+                        _score_url=score_url,
+                    )
+
+    for link in (links_menu or []):
+        href = link.get("href") if isinstance(link, dict) else str(link)
+        txt = link.get("texto", "") if isinstance(link, dict) else ""
+        if href:
+            _registrar(href, txt, "menu")
+
+    for u in (urls_sitemap or []):
+        if u:
+            _registrar(u, "", "sitemap")
+
+    total_base = total_urls_catalogo if total_urls_catalogo is not None else max(len(urls_sitemap or []), len(links_menu or []), 1)
+    resultado = {}
+    for rid, item in agregado.items():
+        qtd = len(item["urls_match"])
+        fracao = round(qtd / max(total_base, 1), 4)
+        # Item isolado: fração pequena do catálogo (< 15% quando há catálogo relevante,
+        # ou loja departamental com >= 10 sub-sitemaps onde o item é nicho pontual).
+        eh_isolado = bool((total_base >= 20 and fracao < 0.15) or (total_sub_sitemaps >= 10 and fracao < 0.35))
+        url_curta = _url_curta_catalogo(item["url"])
+        resultado[rid] = {
+            "id": rid,
+            "nivel": item["nivel"],
+            "palavra": item["palavra"],
+            "url": item["url"],
+            "origem": item["origem"],
+            "origens": sorted(item["origens"]),
+            "texto_link": item["texto_link"],
+            "descricao": item["descricao"],
+            "referencia_internacional": item["referencia_internacional"],
+            "qtd_urls_match": qtd,
+            "total_urls_base": total_base,
+            "fracao_catalogo": fracao,
+            "eh_item_isolado": eh_isolado,
+            "trecho_catalogo": f"URL do catálogo: {url_curta}",
+        }
+    return resultado
+
+
+def _fmt_int_br(n):
+    return f"{int(n):,}".replace(",", ".")
+
+
+def montar_cobertura_politica(num_paginas_home=1, num_links_menu=0, info_sitemap=None):
+    """
+    Monta o objeto padronizado `politica_cobertura` com texto em linguagem natural
+    informando exatamente onde a política foi verificada (home, menu e sitemap com N URLs).
+    """
+    sm = info_sitemap or {}
+    sm_ok = bool(sm.get("ok"))
+    sm_urls = int(sm.get("urls_count") if "urls_count" in sm else len(sm.get("urls") or []))
+    sm_arqs = int(sm.get("arquivos_lidos") or 0)
+    sm_subs = int(sm.get("total_sub_sitemaps") or 0)
+    sm_motivo = str(sm.get("motivo") or "")
+
+    fontes = ["home"]
+    if num_links_menu > 0:
+        fontes.append("menu")
+    if sm_ok and sm_urls > 0:
+        fontes.append("sitemap")
+
+    parcial = not (sm_ok and sm_urls > 0)
+    if sm_ok and sm_urls > 0:
+        partes_txt = "home, menu e sitemap" if num_links_menu > 0 else "home e sitemap"
+        texto = f"Política verificada em: {partes_txt} ({_fmt_int_br(sm_urls)} URLs)"
+        resumo_curto = f"{partes_txt} ({_fmt_int_br(sm_urls)} URLs)"
+    else:
+        partes_txt = "home e menu" if num_links_menu > 0 else "home"
+        texto = f"Política verificada em: {partes_txt} (catálogo verificado só parcialmente)"
+        resumo_curto = f"{partes_txt} — catálogo verificado só parcialmente"
+
+    return {
+        "fontes": fontes,
+        "home_paginas": int(num_paginas_home or 0),
+        "menu_links": int(num_links_menu or 0),
+        "sitemap_status": "ok" if (sm_ok and sm_urls > 0) else "indisponivel",
+        "sitemap_arquivos": sm_arqs,
+        "sitemap_total_sub_sitemaps": sm_subs,
+        "sitemap_urls": sm_urls,
+        "parcial": parcial,
+        "motivo_sitemap": sm_motivo,
+        "texto": texto,
+        "resumo_curto": resumo_curto,
+    }
+
+
 def candidatos_politica(paginas_texto):
     """
     Etapas 1 e 2 do fluxo de política:
@@ -318,17 +563,20 @@ def _limite_ticket_elevado():
     return 10000.0
 
 
-def avaliar_politica(s, paginas_texto):
+def avaliar_politica(s, paginas_texto, achados_catalogo=None, politica_cobertura=None):
     """
     Fluxo completo de política de produtos Appmax:
     1. Candidatos por palavra-chave (com fronteira \\b, sem acento, ignorando blog/rodapé).
     2. Exclusão de falsos positivos conhecidos (excecoes do policies.json).
     3. Classificação validada pela IA (categoria_risco + vende + item_isolado + trecho literal).
-    4. Regras especiais do time (veículos, joias sem doc, referência internacional, uso_nome_appmax,
-       ticket elevado, item isolado, artigo de blog onde vende='nao').
+    4. Achados da varredura de catálogo (menu + sitemap + confirmação de até 1 página por id):
+       - Página baixada + IA com trecho literal -> classifica (pode bloquear se proibido+vende=sim).
+       - Sem página baixada -> evidência pela própria URL do catálogo, SEMPRE revisao_humana, nunca bloqueado.
+       - Fração pequena do catálogo -> alerta destaca "item isolado no catálogo: <item>".
     5. Se houver mais de um achado, vale o mais grave (bloqueado > restrito > zona_cinzenta > ok).
-    6. Candidatos descartados pela IA viram limitação legível sem afetar a nota.
-    Devolve {nivel_risco, criterio, alertas, candidatos, observacoes, politica_achados, politica_evidencias}.
+    6. Candidatos descartados pela IA viram limitação legível; sitemap ausente gera limitação de cobertura parcial.
+    Devolve {nivel_risco, criterio, alertas, candidatos, observacoes, politica_achados,
+             politica_evidencias, politica_cobertura}.
     """
     candidatos = candidatos_politica(paginas_texto)
     regras_mapa = _mapa_regras_politica()
@@ -388,9 +636,10 @@ def avaliar_politica(s, paginas_texto):
                 ev0,
             )
         elif eh_ref_int:
+            desc_limpa = re.sub(r"\s*\(referência internacional[^)]*\)", "", desc, flags=re.I).strip()
             add_achado(
                 "revisao_humana", 3, cat_id,
-                f"Revisão humana: {desc} (referência internacional; para lojas brasileiras, tratado como zona cinzenta).",
+                f"Revisão humana: {desc_limpa} (referência internacional; para lojas brasileiras, tratado como zona cinzenta).",
                 ev0,
             )
         elif cat_valor == "proibido":
@@ -490,6 +739,97 @@ def avaliar_politica(s, paginas_texto):
             ev_p,
         )
 
+    # 4b. Achados vindos da varredura de catálogo (menu + sitemap + página de confirmação)
+    ids_ja_achados = {a["id"] for a in achados}
+    ids_ja_checados_home = {c["id"] for c in candidatos}
+    for item_cat in (achados_catalogo or []):
+        rid = str(item_cat.get("id") or "").strip()
+        if not rid or rid in ids_ja_achados:
+            continue
+        regra_info = regras_mapa.get(rid)
+        eh_ref_int = bool(regra_info and regra_info[2])
+        regra_dict = regra_info[1] if regra_info else {}
+        nivel_regra = item_cat.get("nivel") or (regra_info[0] if regra_info else "zona_cinzenta")
+        desc = _desc_regra(rid)
+        eh_isolado = bool(item_cat.get("eh_item_isolado"))
+        confirm = item_cat.get("confirmacao_ia") or {}
+        pagina_ok = bool(item_cat.get("pagina_baixada"))
+        nome_item = (confirm.get("item_nome") or item_cat.get("palavra") or _ROTULOS_CURTOS_POLITICA.get(rid, "item")).strip()
+        prefixo_isolado = f"item isolado no catálogo: {nome_item}" if eh_isolado else nome_item
+
+        # Se a página de confirmação foi baixada e a IA devolveu trecho literal validado
+        if pagina_ok and confirm.get("status") == "ok" and confirm.get("evidencia"):
+            c_val = str(confirm.get("categoria_risco") or "").strip().lower()
+            c_vende_raw = str(confirm.get("vende") or "incerto").strip().lower()
+            c_vende = "nao" if c_vende_raw in ("nao", "não", "false", "no") else ("sim" if c_vende_raw in ("sim", "true", "yes") else "incerto")
+            ev_conf = {
+                "fonte": "site (extraído pela IA)",
+                "url": confirm.get("url") or item_cat.get("url") or "",
+                "trecho": confirm.get("evidencia") or "",
+                "data": "",
+            }
+            if c_val == "permitido" or c_vende == "nao":
+                obs.append(f"Indício '{nome_item}' no catálogo foi verificado na página e não indica item proibido ou restrito.")
+                continue
+            if rid == "uso_nome_appmax" or regra_dict.get("nunca_bloquear_auto"):
+                add_achado("revisao_humana", 3, "uso_nome_appmax",
+                           "Revisão humana: uso do nome Appmax no catálogo — confirmar se a parceria existe.", ev_conf)
+            elif rid in ("veiculos_automotores", "veiculos_contradicao") or regra_dict.get("tratar_como_zona_cinzenta_contradicao"):
+                add_achado("revisao_humana", 3, rid,
+                           f"Revisão humana: {prefixo_isolado} ({desc}; tratado como zona cinzenta pela contradição do kit).", ev_conf)
+            elif rid == "joias_arte_sem_doc" or regra_dict.get("tratar_como_zona_cinzenta_por_doc"):
+                add_achado("revisao_humana", 3, rid,
+                           f"Revisão humana: {prefixo_isolado} — não dá para verificar a documentação fiscal pelo site.", ev_conf)
+            elif eh_ref_int:
+                add_achado("revisao_humana", 3, rid,
+                           f"Revisão humana: {prefixo_isolado} ({desc} — referência internacional; zona cinzenta no Brasil).", ev_conf)
+            elif c_val == "proibido" and c_vende == "sim":
+                if eh_isolado:
+                    add_achado("bloqueado", 5, rid,
+                               f"Bloqueado: item isolado no catálogo: {nome_item}; o restante do catálogo é permitido (política: {desc}).", ev_conf)
+                else:
+                    add_achado("bloqueado", 5, rid,
+                               f"Bloqueado: vende item proibido no catálogo ({desc}).", ev_conf)
+            elif c_val == "restrito":
+                add_achado("revisao_humana", 4, rid,
+                           f"Revisão humana: {prefixo_isolado} ({desc}) — exige análise prévia.", ev_conf)
+            else:
+                add_achado("revisao_humana", 3, rid,
+                           f"Revisão humana: {prefixo_isolado} ({desc}) — confirmar manualmente.", ev_conf)
+            ids_ja_achados.add(rid)
+            continue
+
+        # Se a IA descartou a citação da página de confirmação, registra limitação e cai no achado de URL (revisao_humana)
+        if pagina_ok and confirm.get("status") == "descartado" and confirm.get("motivo"):
+            obs.append(f"Citação da IA descartada na confirmação de catálogo: {confirm['motivo']}")
+
+        # Se este mesmo id já estava na home e foi liberado como 'permitido' pela IA principal, não re-alerta só por URL
+        if rid in ids_ja_checados_home and cat_valor == "permitido" and ev_cat and not pagina_ok:
+            continue
+
+        # Sem página baixada (ou sem confirmação válida): achado vale pela própria URL do catálogo,
+        # nível SEMPRE revisao_humana, NUNCA bloqueado.
+        origem_fonte = item_cat.get("origem") or "sitemap"
+        ev_url = {
+            "fonte": origem_fonte,
+            "url": item_cat.get("url") or "",
+            "trecho": item_cat.get("trecho_catalogo") or f"URL do catálogo: {_url_curta_catalogo(item_cat.get('url'))}",
+            "data": "",
+        }
+        nivel_crit = 4 if (nivel_regra == "restrito" and not eh_ref_int) else 3
+        if eh_isolado:
+            frase_url = f"Revisão humana: item isolado no catálogo: {nome_item} ({desc}) — confirmar manualmente."
+        else:
+            frase_url = f"Revisão humana: indício de {nome_item} no catálogo ({desc}) — confirmar manualmente."
+        add_achado("revisao_humana", nivel_crit, rid, frase_url, ev_url)
+        ids_ja_achados.add(rid)
+
+    # Cobertura parcial (sitemap não existe ou falhou) -> registrar limitação explícita
+    cob_pol = politica_cobertura if isinstance(politica_cobertura, dict) else {}
+    if cob_pol.get("parcial"):
+        motivo_sm = cob_pol.get("motivo_sitemap") or "sitemap não encontrado ou indisponível"
+        obs.append(f"Catálogo verificado só parcialmente ({motivo_sm}).")
+
     # 5. Regra final: se houver mais de um achado, vale o mais grave
     alertas = []
     if achados:
@@ -540,6 +880,7 @@ def avaliar_politica(s, paginas_texto):
         "observacoes": obs,
         "politica_achados": politica_achados,
         "politica_evidencias": politica_evidencias,
+        "politica_cobertura": cob_pol,
     }
 
 

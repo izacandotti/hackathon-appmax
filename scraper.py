@@ -16,6 +16,7 @@ lá na nota). Nunca inventar. Nunca contornar bloqueio.
 """
 
 import concurrent.futures
+import gzip
 import ipaddress
 import json
 import os
@@ -25,6 +26,7 @@ import statistics
 import threading
 import time
 import unicodedata
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib import robotparser
@@ -229,13 +231,14 @@ def _obter_sessao():
     return sessao
 
 
-def http_get(url, timeout=None, max_redirects=5, aceitar_json=False):
+def http_get(url, timeout=None, max_redirects=5, aceitar_json=False, max_bytes=None):
     """
     GET seguro: confere o host antes de cada redirecionamento (SSRF) e
     limita o tamanho. Devolve o objeto Response (com .texto decodificado).
     Erros de rede viram ErroColeta com status e motivo exato.
     """
     timeout = timeout or HTTP_TIMEOUT
+    limite_bytes = max_bytes or MAX_BYTES_PAGINA
     atual = url
     for _ in range(max_redirects + 1):
         partes = urlparse(atual)
@@ -267,11 +270,11 @@ def http_get(url, timeout=None, max_redirects=5, aceitar_json=False):
             atual = urljoin(atual, destino)
             continue
 
-        # Lê no máximo MAX_BYTES_PAGINA.
+        # Lê no máximo limite_bytes.
         conteudo = b""
         for pedaco in r.iter_content(64 * 1024):
             conteudo += pedaco
-            if len(conteudo) > MAX_BYTES_PAGINA:
+            if len(conteudo) > limite_bytes:
                 break
         r._content = conteudo
         if not r.encoding or (r.encoding.lower() == "iso-8859-1" and "charset" not in r.headers.get("content-type", "").lower()):
@@ -282,28 +285,51 @@ def http_get(url, timeout=None, max_redirects=5, aceitar_json=False):
 
 
 _robots_cache = {}
+_robots_sitemaps_cache = {}
 _robots_lock = threading.Lock()
 
 
-def robots_permite(url):
-    """Lê o robots.txt do host (uma vez) e diz se nosso User-Agent pode acessar a URL."""
+def _carregar_robots(url):
+    """Lê o robots.txt do host uma única vez, retornando (RobotFileParser, lista_sitemaps)."""
     partes = urlparse(url)
     base = f"{partes.scheme}://{partes.netloc}"
     with _robots_lock:
         rp = _robots_cache.get(base)
+        sitemaps = _robots_sitemaps_cache.get(base)
     if rp is None:
         rp = robotparser.RobotFileParser()
+        sitemaps = []
         try:
-            r = http_get(base + "/robots.txt", timeout=min(HTTP_TIMEOUT, 4))
+            r = http_get(base + "/robots.txt", timeout=min(HTTP_TIMEOUT, 5))
             if r.status_code == 200:
-                rp.parse(r.text.splitlines())
+                linhas = r.text.splitlines()
+                rp.parse(linhas)
+                for linha in linhas:
+                    m = re.match(r"^\s*sitemap\s*:\s*(\S+)", linha, re.I)
+                    if m:
+                        sm_url = urljoin(base + "/", m.group(1).strip())
+                        if sm_url not in sitemaps:
+                            sitemaps.append(sm_url)
             else:
                 rp.parse([])  # sem robots.txt = tudo permitido
         except ErroColeta:
             rp.parse([])
         with _robots_lock:
             _robots_cache[base] = rp
+            _robots_sitemaps_cache[base] = sitemaps
+    return rp, list(sitemaps or [])
+
+
+def robots_permite(url):
+    """Lê o robots.txt do host (uma vez) e diz se nosso User-Agent pode acessar a URL."""
+    rp, _ = _carregar_robots(url)
     return rp.can_fetch(USER_AGENT, url)
+
+
+def robots_sitemaps(url):
+    """Retorna as URLs declaradas em 'Sitemap:' no robots.txt do host."""
+    _, sitemaps = _carregar_robots(url)
+    return sitemaps
 
 
 # Marcadores reais de página de desafio/bloqueio anti-robô.
@@ -1786,3 +1812,269 @@ def consultar_fontes_externas(info, s):
             limitacoes.append(err_sb)
 
     return externos, sorted(set(fontes)), limitacoes, alertas
+
+
+# ---------------------------------------------------------------------------
+# Varredura de catálogo para política de produtos (Sitemap + Menu + Confirmação)
+# ---------------------------------------------------------------------------
+
+MAX_SITEMAP_ARQUIVOS = 5
+MAX_SITEMAP_URLS = 20_000
+MAX_BYTES_SITEMAP = 6_000_000
+
+
+def _parse_xml_sitemap(conteudo_bytes):
+    """
+    Faz parsing de um sitemap XML (suporta .gz e fallback regex se truncado).
+    Retorna (tipo: 'index'|'urlset'|'desconhecido', lista_locs).
+    """
+    if not conteudo_bytes:
+        return "desconhecido", []
+    raw = conteudo_bytes
+    if raw[:2] == b"\x1f\x8b":
+        try:
+            raw = gzip.decompress(raw)
+        except Exception:
+            return "desconhecido", []
+    texto = raw.decode("utf-8", errors="ignore").strip()
+    if not texto or "<loc" not in texto.lower():
+        return "desconhecido", []
+
+    locs = []
+    tipo = "desconhecido"
+    try:
+        root = ET.fromstring(texto)
+        tag_raiz = root.tag.lower().split("}")[-1]
+        if tag_raiz == "sitemapindex":
+            tipo = "index"
+        elif tag_raiz == "urlset":
+            tipo = "urlset"
+        for el in root.iter():
+            if el.tag.lower().endswith("loc") and el.text:
+                u = el.text.strip()
+                if u:
+                    locs.append(u)
+    except ET.ParseError:
+        baixo = texto[:400].lower()
+        tipo = "index" if "<sitemapindex" in baixo else ("urlset" if "<urlset" in baixo else "desconhecido")
+        for m in re.finditer(r"<loc>\s*([^<]+?)\s*</loc>", texto, re.I):
+            u = m.group(1).strip()
+            if u:
+                locs.append(u)
+    return tipo, locs
+
+
+def coletar_sitemap(url_home, dominio, max_arquivos=MAX_SITEMAP_ARQUIVOS,
+                    max_urls=MAX_SITEMAP_URLS, priorizar_fn=None, usar_cache=True):
+    """
+    Lê robots.txt (respeitando Disallow), encontra sitemaps declarados ou /sitemap.xml,
+    segue sitemaps-índice até no máximo `max_arquivos` (5) e `max_urls` (20.000),
+    com timeout e cache em disco.
+    Devolve {ok, status, motivo, arquivos_lidos, total_sub_sitemaps, urls}.
+    """
+    chave_cache = f"sitemap_{re.sub(r'[^a-z0-9._-]', '_', (dominio or '').lower())}"
+    if usar_cache:
+        cached = _cache_ler(chave_cache)
+        if cached is not None:
+            return cached
+
+    rp, sitemaps_robots = _carregar_robots(url_home)
+    candidatos_raiz = list(sitemaps_robots)
+    padrao = urljoin(url_home.rstrip("/") + "/", "/sitemap.xml")
+    if padrao not in candidatos_raiz:
+        candidatos_raiz.append(padrao)
+
+    urls_coletadas = []
+    vistas = set()
+    arquivos_lidos = 0
+    total_sub_sitemaps = 0
+    sub_sitemaps_index = []
+    ultimo_erro = ""
+
+    def _adicionar_url(u):
+        if len(urls_coletadas) >= max_urls:
+            return
+        if not u or u in vistas:
+            return
+        if not u.startswith(("http://", "https://")):
+            return
+        # Respeita Disallow do robots.txt
+        try:
+            if not rp.can_fetch(USER_AGENT, u):
+                return
+        except Exception:
+            pass
+        vistas.add(u)
+        urls_coletadas.append(u)
+
+    def _baixar_sitemap(sm_url):
+        try:
+            r = http_get(sm_url, timeout=min(HTTP_TIMEOUT, 8), max_bytes=MAX_BYTES_SITEMAP)
+            if r.status_code != 200:
+                return None, f"HTTP {r.status_code} em {sm_url}"
+            return r.content, ""
+        except ErroColeta as e:
+            return None, str(e)
+
+    # 1. Tenta baixar sitemap raiz (de robots.txt ou /sitemap.xml)
+    for sm_url in candidatos_raiz:
+        if arquivos_lidos >= max_arquivos or len(urls_coletadas) >= max_urls:
+            break
+        conteudo, err = _baixar_sitemap(sm_url)
+        if not conteudo:
+            ultimo_erro = err
+            continue
+        tipo, locs = _parse_xml_sitemap(conteudo)
+        if tipo == "index" and locs:
+            total_sub_sitemaps = max(total_sub_sitemaps, len(locs))
+            sub_sitemaps_index.extend(locs)
+            # Encontrou o índice principal: não precisa tentar /sitemap.xml redundante se já veio do robots
+            break
+        elif tipo == "urlset" and locs:
+            arquivos_lidos += 1
+            for u in locs:
+                _adicionar_url(u)
+                if len(urls_coletadas) >= max_urls:
+                    break
+            if len(urls_coletadas) >= max_urls:
+                break
+
+    # 2. Se for sitemap-índice, prioriza e lê até max_arquivos (5) sub-sitemaps
+    if sub_sitemaps_index and arquivos_lidos < max_arquivos and len(urls_coletadas) < max_urls:
+        vagas = max_arquivos - arquivos_lidos
+        selecionados = priorizar_fn(sub_sitemaps_index, vagas) if priorizar_fn else sub_sitemaps_index[:vagas]
+        for sub_url in selecionados:
+            if arquivos_lidos >= max_arquivos or len(urls_coletadas) >= max_urls:
+                break
+            conteudo, err = _baixar_sitemap(sub_url)
+            if not conteudo:
+                ultimo_erro = err
+                continue
+            tipo, locs = _parse_xml_sitemap(conteudo)
+            if tipo == "urlset" and locs:
+                arquivos_lidos += 1
+                for u in locs:
+                    _adicionar_url(u)
+                    if len(urls_coletadas) >= max_urls:
+                        break
+            elif tipo == "index" and locs:
+                # Índice aninhado: baixa no máximo 1 nível respeitando o orçamento de arquivos
+                arquivos_lidos += 1
+                for u_neto in locs[:max(1, max_arquivos - arquivos_lidos)]:
+                    if arquivos_lidos >= max_arquivos or len(urls_coletadas) >= max_urls:
+                        break
+                    c2, _ = _baixar_sitemap(u_neto)
+                    if not c2:
+                        continue
+                    t2, l2 = _parse_xml_sitemap(c2)
+                    if t2 == "urlset" and l2:
+                        arquivos_lidos += 1
+                        for u in l2:
+                            _adicionar_url(u)
+                            if len(urls_coletadas) >= max_urls:
+                                break
+
+    ok = bool(urls_coletadas)
+    resultado = {
+        "ok": ok,
+        "status": "ok" if ok else "indisponivel",
+        "motivo": "" if ok else (ultimo_erro or "sitemap não encontrado ou vazio"),
+        "arquivos_lidos": arquivos_lidos,
+        "total_sub_sitemaps": total_sub_sitemaps,
+        "urls": urls_coletadas,
+    }
+    if usar_cache:
+        _cache_salvar(chave_cache, resultado)
+    return resultado
+
+
+def extrair_links_menu(html_home, url_home, dominio):
+    """
+    Extrai texto e href de TODOS os links do mesmo domínio na home
+    (inclusive menus ocultos/recolhidos no HTML) para varredura de política.
+    Devolve [{href, texto}].
+    """
+    if not html_home:
+        return []
+    soup = BeautifulSoup(html_home, "lxml")
+    links = []
+    vistos = set()
+    dom_alvo = (dominio or "").lower()
+
+    for a in soup.find_all("a", href=True):
+        href = (a.get("href") or "").strip()
+        if not href or href.startswith(("#", "javascript:", "mailto:", "tel:")):
+            continue
+        abs_url = urljoin(url_home, href).split("#", 1)[0]
+        partes = urlparse(abs_url)
+        if partes.scheme not in ("http", "https"):
+            continue
+        ext = _tld(partes.hostname or "")
+        dom_link = f"{ext.domain}.{ext.suffix}".lower() if ext.domain and ext.suffix else ""
+        if dom_alvo and dom_link != dom_alvo:
+            continue
+        texto = re.sub(r"\s+", " ", a.get_text(" ", strip=True) or "").strip()
+        # Também captura aria-label ou title quando o link tem ícone/texto oculto
+        if not texto:
+            texto = re.sub(r"\s+", " ", (a.get("aria-label") or a.get("title") or "")).strip()
+        chave = (abs_url, texto.lower()[:80])
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        links.append({"href": abs_url, "texto": texto[:160]})
+    return links
+
+
+def baixar_pagina_confirmacao(url):
+    """
+    Baixa no máximo 1 página de categoria ou produto para confirmar um indício de política.
+    Respeita robots.txt (Disallow) e HTTP 429 (aguarda Retry-After limitado a 3s e desiste após 1 tentativa).
+    Nunca lança exceção. Devolve {ok, url, html, texto, texto_visivel, motivo}.
+    """
+    if not url or not url.startswith(("http://", "https://")):
+        return {"ok": False, "url": url or "", "motivo": "URL inválida"}
+    if not robots_permite(url):
+        return {"ok": False, "url": url, "motivo": f"robots.txt não permite acessar {url}"}
+
+    for tentativa in range(2):
+        try:
+            r = http_get(url, timeout=min(HTTP_TIMEOUT, 8))
+        except ErroColeta as e:
+            return {"ok": False, "url": url, "motivo": str(e)}
+
+        if r.status_code == 429:
+            if tentativa == 0:
+                espera = 2.0
+                try:
+                    ra = r.headers.get("Retry-After")
+                    if ra:
+                        espera = min(max(float(ra), 1.0), 3.0)
+                except ValueError:
+                    espera = 2.0
+                time.sleep(espera)
+                continue
+            return {"ok": False, "url": url, "motivo": "HTTP 429 após espera e 1 nova tentativa"}
+
+        if r.status_code in (401, 403):
+            return {"ok": False, "url": url, "motivo": f"site recusou acesso (HTTP {r.status_code})"}
+        if r.status_code >= 400:
+            return {"ok": False, "url": url, "motivo": f"HTTP {r.status_code}"}
+
+        tipo = r.headers.get("content-type", "")
+        if tipo and "html" not in tipo.lower() and "xml" not in tipo.lower():
+            return {"ok": False, "url": url, "motivo": f"conteúdo não HTML ({tipo})"}
+
+        html = r.text
+        marcador = _parece_captcha(html)
+        if marcador:
+            return {"ok": False, "url": url, "motivo": f"bloqueio anti-robô ({marcador})"}
+
+        return {
+            "ok": True,
+            "url": r.url_final,
+            "html": html,
+            "texto": texto_limpo(html),
+            "texto_visivel": texto_visivel(html),
+            "motivo": "",
+        }
+    return {"ok": False, "url": url, "motivo": "falha na coleta da página de confirmação"}

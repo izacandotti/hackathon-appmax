@@ -304,6 +304,9 @@ def limpar_trecho(t: str, contexto: str | None = None, limite: int = 120) -> str
                 return f"Perfil oficial no {nome} linkado no site."
         return "Link oficial encontrado no site."
 
+    if low.startswith("url do catálogo:"):
+        return bruto if len(bruto) <= limite else bruto[: max(1, limite - 1)] + "…"
+
     if low.startswith("url final:"):
         if "https://" in low:
             return "Site acessível com conexão segura (HTTPS)."
@@ -393,6 +396,10 @@ def _nome_fonte_curto(fonte: str, url: str = "") -> str:
         return "Procon-SP"
     if "safe browsing" in f:
         return "Safe Browsing"
+    if "sitemap" in f:
+        return "Sitemap"
+    if f == "menu":
+        return "Menu"
     if "site" in f or u.startswith(("http://", "https://")):
         return "Site"
     return "Regras"
@@ -1149,7 +1156,8 @@ def card_risco(r: dict) -> dict:
         veredito = "Bloqueado pela política: categoria proibida identificada no site."
     elif nivel_risco == "revisao_humana":
         motivo_p = alertas_trad[0]["texto"] if alertas_trad else "exige revisão manual da política."
-        veredito = f"Revisão humana necessária: {motivo_p[0].lower() + motivo_p[1:]}"
+        motivo_p = re.sub(r"^revisão humana\s*:\s*", "", motivo_p, flags=re.I).strip()
+        veredito = f"Revisão humana necessária: {motivo_p[0].lower() + motivo_p[1:]}" if motivo_p else "Revisão humana necessária."
     elif not isinstance(ris, (int, float)):
         veredito = "Risco inconclusivo: poucos dados disponíveis para avaliar."
     elif ris < 40 and not alertas_trad:
@@ -1158,6 +1166,16 @@ def card_risco(r: dict) -> dict:
         veredito = f"Risco baixo ({ris} de 100), com {len(alertas_trad)} {'ponto' if len(alertas_trad) == 1 else 'pontos'} para conferir."
     else:
         veredito = f"Risco elevado ({ris} de 100): confira os alertas antes de avançar."
+
+    # Cobertura da política de produtos (home, menu, sitemap com N URLs)
+    cob_pol = r.get("politica_cobertura") if isinstance(r.get("politica_cobertura"), dict) else {}
+    cob_pol_texto = str(cob_pol.get("texto") or "").strip()
+    cob_pol_resumo = str(cob_pol.get("resumo_curto") or "").strip()
+    if not cob_pol_texto:
+        cob_pol_texto = "Política verificada em: home (catálogo verificado só parcialmente)"
+        cob_pol_resumo = "home — catálogo verificado só parcialmente"
+    elif not cob_pol_resumo:
+        cob_pol_resumo = cob_pol_texto.replace("Política verificada em:", "").strip()
 
     # 1. Categoria do produto (+ nota se houve palavra candidata checada e liberada)
     cat_r = s.get("categoria_risco") or {}
@@ -1176,9 +1194,10 @@ def card_risco(r: dict) -> dict:
     }
     if val_cat in rot_cat_map:
         if val_cat == "permitido" and r.get("nivel_risco") == "ok":
+            # Nunca afirma "nenhum produto restrito" sem informar a cobertura verificada
             cat_txt = (
-                f"Categoria permitida: {seg}. Nenhum produto proibido ou restrito encontrado."
-                if seg else "Categoria permitida. Nenhum produto proibido ou restrito encontrado."
+                f"Categoria permitida: {seg}. Nenhum produto proibido ou restrito encontrado em {cob_pol_resumo}."
+                if seg else f"Categoria permitida. Nenhum produto proibido ou restrito encontrado em {cob_pol_resumo}."
             )
         else:
             cat_txt = f"{seg}: {rot_cat_map[val_cat]}." if seg else f"{rot_cat_map[val_cat].capitalize()}."
@@ -1292,11 +1311,15 @@ def card_risco(r: dict) -> dict:
     ev_susp = _ev_por_criterio(r, "risco", "atividade_suspeita")
     chips_fraude = _dedup_chips([chip_fonte(ev_susp[0])]) if ev_susp else []
 
+    if cob_pol.get("parcial") or not cob_pol:
+        nao_verificado.append("catálogo completo (sitemap indisponível)")
+
     linhas = [
         {"rotulo": "Categoria do produto", "texto": cat_txt, "nota_pequena": nota_palavra, "chips": chips_cat},
         {"rotulo": "Reputação", "texto": rep_txt, "link_acao": link_ra_manual, "chips": _dedup_chips(chips_rep)},
         {"rotulo": "Dados da empresa", "texto": emp_txt, "chips": _dedup_chips(chips_emp)},
         {"rotulo": "Sinais de fraude", "texto": fraude_txt, "chips": chips_fraude},
+        {"rotulo": "Cobertura da política", "texto": f"{cob_pol_texto}.", "chips": []},
     ]
 
     return {
@@ -1306,6 +1329,7 @@ def card_risco(r: dict) -> dict:
         "linhas": linhas,
         "alertas": alertas_trad,
         "nao_verificado": nao_verificado,
+        "politica_cobertura": cob_pol_texto,
     }
 
 
@@ -1334,6 +1358,9 @@ def limitacoes(r: dict) -> list[str]:
             continue
         if low.startswith("a palavra '") and "foi checada" in low:
             _add(t)
+            continue
+        if "catálogo verificado só parcialmente" in low:
+            _add("Catálogo verificado só parcialmente (sitemap indisponível ou não encontrado).")
             continue
         if low.startswith("reclame aqui ("):
             _add("Reclame Aqui não pôde ser consultado automaticamente (acesso bloqueado pelo site).")

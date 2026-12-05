@@ -240,10 +240,12 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
         alertas.append({"alerta": "Texto no site tenta dar instruções à IA (tratado como dado, sem efeito na nota)",
                         "fonte": fonte_site, "url": ev["url"], "trecho": ev["trecho"]})
 
-    # 4 e 5. Fontes externas + IA em PARALELO (a IA não depende das fontes externas; economiza 2-6 s por URL!)
+    # 4 e 5. Fontes externas + IA + Sitemap (varredura de catálogo para política) em PARALELO
     externos, fontes_ext, lim_ext, alertas_ext = ({}, [], ["Fontes externas desligadas nesta execução."], [])
     ia = {"status_ia": "desligada", "motivo": "IA desligada nesta execução", "dados": {},
           "descartados": [], "alertas_injecao": [], "modelo": "", "versao_prompt": analyzer.VERSAO_PROMPT}
+    info_sitemap = {"ok": False, "status": "indisponivel", "motivo": "coleta manual sem sitemap",
+                    "arquivos_lidos": 0, "total_sub_sitemaps": 0, "urls": []}
 
     # Passa os candidatos de política (Etapas 1-2) para a IA avaliar no contexto do catálogo, sem poluir `det`
     cands_pol = scoring.candidatos_politica(textos_completos)
@@ -261,17 +263,65 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
             ]
         }
 
-    if usar_externas and usar_ia:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            fut_ext = pool.submit(coletar_externos, info, det)
-            fut_ia = pool.submit(analyzer.extract_signals, r["url_normalizada"], textos_ia, det_para_ia)
+    coletar_sm = fonte_site == "site"
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        fut_ext = pool.submit(coletar_externos, info, det) if usar_externas else None
+        fut_ia = pool.submit(analyzer.extract_signals, r["url_normalizada"], textos_ia, det_para_ia) if usar_ia else None
+        fut_sm = (
+            pool.submit(
+                scraper.coletar_sitemap,
+                r["url_normalizada"],
+                info["dominio"],
+                priorizar_fn=scoring.priorizar_subsitemaps,
+            )
+            if coletar_sm else None
+        )
+        if fut_ext is not None:
             externos, fontes_ext, lim_ext, alertas_ext = fut_ext.result()
+        if fut_ia is not None:
             ia = fut_ia.result()
-    else:
-        if usar_externas:
-            externos, fontes_ext, lim_ext, alertas_ext = coletar_externos(info, det)
-        if usar_ia:
-            ia = analyzer.extract_signals(r["url_normalizada"], textos_ia, det_para_ia)
+        if fut_sm is not None:
+            try:
+                info_sitemap = fut_sm.result()
+            except Exception as e:
+                info_sitemap = {"ok": False, "status": "indisponivel", "motivo": str(e),
+                                "arquivos_lidos": 0, "total_sub_sitemaps": 0, "urls": []}
+
+    # Varredura de menu (todos os links da home, inclusive ocultos) + sitemap para política de produtos
+    links_menu = scraper.extrair_links_menu(paginas[0]["html"], paginas[0]["url"], info["dominio"]) if paginas else []
+    politica_cobertura = scoring.montar_cobertura_politica(len(paginas), len(links_menu), info_sitemap)
+    cands_catalogo_dict = scoring.candidatos_catalogo_politica(
+        links_menu,
+        info_sitemap.get("urls") or [],
+        total_sub_sitemaps=info_sitemap.get("total_sub_sitemaps") or 0,
+    )
+
+    # Confirmação de catálogo: baixa no máximo 1 página de categoria/produto por id_politica com indício
+    ids_home_pol = {c["id"] for c in cands_pol}
+    cat_ia_home = (ia.get("dados") or {}).get("categoria_risco") or {}
+    cat_ia_valor = str(cat_ia_home.get("valor") or "").strip().lower() if isinstance(cat_ia_home, dict) else ""
+
+    prio_nivel = {"restrito": 0, "proibido": 1, "zona_cinzenta": 2}
+    cands_cat_lista = sorted(
+        cands_catalogo_dict.values(),
+        key=lambda c: (prio_nivel.get(c.get("nivel"), 3), -c.get("qtd_urls_match", 0)),
+    )
+    achados_catalogo = []
+    for cand in cands_cat_lista[:6]:
+        item = dict(cand)
+        item["pagina_baixada"] = False
+        item["confirmacao_ia"] = {}
+        # Se o mesmo id já foi visto na home e analisado pela IA principal, não precisa baixar página extra
+        ja_avaliado_home = (cand["id"] in ids_home_pol and cat_ia_valor in ("permitido", "proibido", "restrito", "zona_cinzenta"))
+        if coletar_sm and not ja_avaliado_home:
+            pag_conf = scraper.baixar_pagina_confirmacao(cand["url"])
+            if pag_conf.get("ok"):
+                item["pagina_baixada"] = True
+                if usar_ia:
+                    item["confirmacao_ia"] = analyzer.confirmar_politica_catalogo(
+                        pag_conf["url"], pag_conf["texto"], cand
+                    )
+        achados_catalogo.append(item)
 
     limitacoes += lim_ext
     alertas += alertas_ext
@@ -285,9 +335,13 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
         alertas.append({"alerta": f"Tentativa de instrução à IA detectada: {a}", "fonte": "site (IA)",
                         "url": info["url_normalizada"], "trecho": str(a)[:200]})
 
-    # 6. Regras
+    # 6. Regras (det, derivados, fit, potencial e squad permanecem intactos!)
     s = montar_sinais(det, ia, externos)
-    politica = scoring.avaliar_politica(s, textos_completos)
+    politica = scoring.avaliar_politica(
+        s, textos_completos,
+        achados_catalogo=achados_catalogo,
+        politica_cobertura=politica_cobertura,
+    )
     derivados = scoring.sinais_derivados(s)
     fit = scoring.fit_portfolio(s, derivados)
     niveis = scoring.nivel_por_criterio(s, fit, politica)
@@ -330,6 +384,7 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
         "nivel_risco": politica["nivel_risco"],
         "politica_achados": politica.get("politica_achados", ""),
         "politica_evidencias": politica.get("politica_evidencias", ""),
+        "politica_cobertura": politica.get("politica_cobertura") or politica_cobertura,
         "squad": squad,
         "justificativa_squad": justificativa,
         "produtos_ordenados": fit,

@@ -13,6 +13,23 @@
     "nivel_risco": "ok",
     "politica_achados": "",
     "politica_evidencias": "",
+    "politica_cobertura": {
+      "fontes": [
+        "home",
+        "menu",
+        "sitemap"
+      ],
+      "home_paginas": 2,
+      "menu_links": 159,
+      "sitemap_status": "ok",
+      "sitemap_arquivos": 5,
+      "sitemap_total_sub_sitemaps": 8,
+      "sitemap_urls": 687,
+      "parcial": false,
+      "motivo_sitemap": "",
+      "texto": "Política verificada em: home, menu e sitemap (687 URLs)",
+      "resumo_curto": "home, menu e sitemap (687 URLs)"
+    },
     "squad": "Enterprise",
     "justificativa_squad": "Regra 2 (Enterprise, ≥2 sinais): porte CNPJ 'DEMAIS' — \"SALLVE COMERCIO DE COSMETICOS LTDA. (fantasia: -) | Situação: ATIVA | Porte: DEM\" [BrasilAPI CNPJ: https://brasilapi.com.br/api/cnpj/v1/32124385000195]; lojas físicas/presença declarada — \"corpo rosto olhos lábios corpo ver todos ver todos ofertas encontre uma loja com\" [site: https://www.sallve.com.br/]. Sinais growth: plataforma profissional: Shopify — \"marcador no HTML: …el='preconnect' href='https://cdn.shopify.com' crossorigin> <\" [site: https://www.sallve.com.br/]; redes sociais linkadas: facebook, instagram, pinterest, tiktok, twitter — \"link: https://twitter.com/sallve\" [site: https://www.sallve.com.br/]; domínio com 91 meses — \"captura mais antiga no Wayback Machine: 2019-05-03 (RDAP indisponível) (~91 mese\" [Wayback Machine: https://web.archive.org/cdx/search/cdx?url=sallve.com.br&output=json&fl=timestamp&limit=1].",
     "produtos_ordenados": [
@@ -198,91 +215,91 @@
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "marcador no HTML: …el='preconnect' href='https://cdn.shopify.com' crossorigin> <link rel='preco…",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "Pular para o conteúdo seu carrinho 0 itens ops! seu carrinho ainda está vazio vem cá descobrir",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "e a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosméticos n",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "R$99 Atendimento chame a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosmé",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "regras",
         "url": "config/portfolio.json",
         "trecho": "vende_online (+3): \"Pular para o conteúdo seu carrinho 0 itens ops! seu carrinho ainda está vazio vem cá desco\" [site: https://www.sallve.com.br/]",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "regras",
         "url": "config/portfolio.json",
         "trecho": "produto_recompra (+2): \"a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "regras",
         "url": "config/portfolio.json",
         "trecho": "aceita_cartao (+2): \"e a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve\" [site: https://www.sallve.com.br/]",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "26 links de produto distintos nesta página (ex.: https://www.sallve.com.br/products/bastao-antiatrito)",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link: https://twitter.com/sallve",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link: https://www.facebook.com/sallve",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link: https://br.pinterest.com/sallvebeauty/",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "- São Paulo/SP - CEP: 05414-012. CNPJ: 32.124.385/0001-95 você ganhou um mimo! confirmar mimo não",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "BrasilAPI CNPJ",
         "url": "https://brasilapi.com.br/api/cnpj/v1/32124385000195",
         "trecho": "SALLVE COMERCIO DE COSMETICOS LTDA. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2018-11-28",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link 'devolução': /pages/devolucao",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link 'termos de uso': /policies/terms-of-service",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "site (extraído pela IA)",
@@ -294,13 +311,13 @@
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "URL final: https://www.sallve.com.br/",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       },
       {
         "fonte": "Wayback Machine",
         "url": "https://web.archive.org/cdx/search/cdx?url=sallve.com.br&output=json&fl=timestamp&limit=1",
         "trecho": "captura mais antiga no Wayback Machine: 2019-05-03 (RDAP indisponível) (~91 meses)",
-        "data": "2026-12-05T16:24:36+00:00"
+        "data": "2026-12-05T16:51:06+00:00"
       }
     ],
     "limitacoes": [
@@ -315,7 +332,7 @@
     ],
     "posicao_fila": 1,
     "versao_prompt": "extracao-d6f3fe86",
-    "data_analise": "2026-12-05T16:24:36+00:00",
+    "data_analise": "2026-12-05T16:51:06+00:00",
     "dominio": "sallve.com.br",
     "criterios": {
       "potencial": {
@@ -327,25 +344,25 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "marcador no HTML: …el='preconnect' href='https://cdn.shopify.com' crossorigin> <link rel='preco…",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "Pular para o conteúdo seu carrinho 0 itens ops! seu carrinho ainda está vazio vem cá descobrir",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "e a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosméticos n",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "R$99 Atendimento chame a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosmé",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             }
           ]
         },
@@ -381,25 +398,25 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "26 links de produto distintos nesta página (ex.: https://www.sallve.com.br/products/bastao-antiatrito)",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link: https://twitter.com/sallve",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link: https://www.facebook.com/sallve",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link: https://br.pinterest.com/sallvebeauty/",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             }
           ]
         },
@@ -411,7 +428,7 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "e a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosméticos n",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             }
           ]
         },
@@ -423,13 +440,13 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "- São Paulo/SP - CEP: 05414-012. CNPJ: 32.124.385/0001-95 você ganhou um mimo! confirmar mimo não",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "BrasilAPI CNPJ",
               "url": "https://brasilapi.com.br/api/cnpj/v1/32124385000195",
               "trecho": "SALLVE COMERCIO DE COSMETICOS LTDA. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2018-11-28",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             }
           ]
         }
@@ -443,25 +460,25 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "- São Paulo/SP - CEP: 05414-012. CNPJ: 32.124.385/0001-95 você ganhou um mimo! confirmar mimo não",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "BrasilAPI CNPJ",
               "url": "https://brasilapi.com.br/api/cnpj/v1/32124385000195",
               "trecho": "SALLVE COMERCIO DE COSMETICOS LTDA. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2018-11-28",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link 'devolução': /pages/devolucao",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link 'termos de uso': /policies/terms-of-service",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             }
           ]
         },
@@ -490,13 +507,13 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "URL final: https://www.sallve.com.br/",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             },
             {
               "fonte": "Wayback Machine",
               "url": "https://web.archive.org/cdx/search/cdx?url=sallve.com.br&output=json&fl=timestamp&limit=1",
               "trecho": "captura mais antiga no Wayback Machine: 2019-05-03 (RDAP indisponível) (~91 meses)",
-              "data": "2026-12-05T16:24:36+00:00"
+              "data": "2026-12-05T16:51:06+00:00"
             }
           ]
         },
@@ -1322,7 +1339,8 @@
     "quadrante": "A",
     "prioridade": 74.1,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "5",
@@ -1998,7 +2016,8 @@
     "quadrante": "A",
     "prioridade": 74.1,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "13",
@@ -2656,7 +2675,8 @@
     "quadrante": "A",
     "prioridade": 70.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "36",
@@ -3313,7 +3333,8 @@
     "quadrante": "A",
     "prioridade": 70.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "9",
@@ -3961,7 +3982,8 @@
     "quadrante": "A",
     "prioridade": 69.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "42",
@@ -4669,7 +4691,8 @@
     "quadrante": "A",
     "prioridade": 68.8,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "62",
@@ -5261,7 +5284,8 @@
     "quadrante": "A",
     "prioridade": 68.4,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "81",
@@ -5924,7 +5948,8 @@
     "quadrante": "A",
     "prioridade": 66.75,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "70",
@@ -6600,7 +6625,8 @@
     "quadrante": "A",
     "prioridade": 64.38,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "23",
@@ -7238,7 +7264,8 @@
     "quadrante": "A",
     "prioridade": 64.08,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "75",
@@ -7890,7 +7917,8 @@
     "quadrante": "A",
     "prioridade": 62.3,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "10",
@@ -8538,7 +8566,8 @@
     "quadrante": "A",
     "prioridade": 61.62,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "24",
@@ -9214,7 +9243,8 @@
     "quadrante": "A",
     "prioridade": 61.62,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "66",
@@ -9876,620 +9906,8 @@
     "quadrante": "A",
     "prioridade": 60.52,
     "politica_achados": "",
-    "politica_evidencias": ""
-  },
-  {
-    "id": "11",
-    "url_original": "https://www.netshoes.com.br/",
-    "url_normalizada": "https://www.netshoes.com.br/",
-    "status": "ok",
-    "motivo_erro": "",
-    "segmento": "Artigos esportivos e fitness (varejo online de calçados, vestuário, suplementos e acessórios)",
-    "potencial": 79,
-    "risco": 24,
-    "cobertura": 0.95,
-    "confianca": "alta",
-    "nivel_risco": "ok",
-    "squad": "Enterprise",
-    "justificativa_squad": "Regra 2 (Enterprise, ≥2 sinais): marketplace/multivendedor — \"& Privacidade Como Comprar Acessibilidade Netshoes Empresas Marketplace Netshoes\" [site: https://www.netshoes.com.br/]; porte CNPJ 'DEMAIS' — \"NS2.COM INTERNET S.A. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura\" [BrasilAPI CNPJ: https://brasilapi.com.br/api/cnpj/v1/09339936000116]; lojas físicas/presença declarada — \"Integridade Blog Black Friday Magalu Black Friday Netshoes Lojas Físicas Especia\" [site: https://www.netshoes.com.br/]. Sinais growth: redes sociais linkadas: facebook, instagram, twitter, youtube — \"link: https://www.facebook.com/Netshoes\" [site: https://www.netshoes.com.br/].",
-    "produtos_ordenados": [
-      {
-        "produto": "Antifraude com IA",
-        "id": "antifraude",
-        "pontos": 4,
-        "sinais": [
-          "aceita_cartao (+2): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
-          "categoria_visada_fraude (+2): \"sua loja de artigos esportivos com preços incríveis\" [site (extraído pela IA): https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Não conhecemos a taxa real de fraude."
-      },
-      {
-        "produto": "Split",
-        "id": "split",
-        "pontos": 4,
-        "sinais": [
-          "marketplace_multivendedor (+3): \"& Privacidade Como Comprar Acessibilidade Netshoes Empresas Marketplace Netshoes Central d\" [site: https://www.netshoes.com.br/]",
-          "afiliados_ou_parceiros (+1): \"dito Institucional Sobre a Netshoes Política de Privacidade Programa de Afiliados Soluções\" [site: https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Confirmar modelo de repasse."
-      },
-      {
-        "produto": "Pagamentos (cartão, Pix e boleto)",
-        "id": "pagamentos",
-        "pontos": 3,
-        "sinais": [
-          "vende_online (+3): \"Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as ca\" [site: https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Não sabemos o processador atual nem as taxas."
-      },
-      {
-        "produto": "Recuperação de negados no cartão",
-        "id": "recuperacao_negados",
-        "pontos": 3,
-        "sinais": [
-          "aceita_cartao (+2): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
-          "parcelamento_longo (+1): \"as úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituc\" [site: https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Não conhecemos a taxa de recusa."
-      },
-      {
-        "produto": "Store Credits (cashback)",
-        "id": "store_credits",
-        "pontos": 3,
-        "sinais": [
-          "produto_recompra (+2): \"sua loja de artigos esportivos com preços incríveis\" [site (extraído pela IA): https://www.netshoes.com.br/]",
-          "sem_programa_fidelidade (+1): \"nenhuma menção a cashback/fidelidade no texto coletado\" [site: https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Não conhecemos a taxa de recompra."
-      },
-      {
-        "produto": "Recuperação de chargeback",
-        "id": "recuperacao_chargeback",
-        "pontos": 3,
-        "sinais": [
-          "aceita_cartao (+1): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
-          "produto_fisico_entregue (+1): \"ENTREGA EXPRESSA A partir de 2 dias úteis\" [site (extraído pela IA): https://www.netshoes.com.br/]",
-          "categoria_visada_fraude (+1): \"sua loja de artigos esportivos com preços incríveis\" [site (extraído pela IA): https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Não conhecemos o volume de chargebacks."
-      },
-      {
-        "produto": "Recuperação de carrinho abandonado",
-        "id": "recuperacao_carrinho",
-        "pontos": 2,
-        "sinais": [
-          "tem_carrinho (+2): \"Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as ca\" [site: https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Não conhecemos a taxa de abandono real."
-      },
-      {
-        "produto": "Antecipação",
-        "id": "antecipacao",
-        "pontos": 2,
-        "sinais": [
-          "parcelamento_longo (+2): \"as úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituc\" [site: https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Não conhecemos o fluxo de caixa do lojista."
-      },
-      {
-        "produto": "Assinaturas",
-        "id": "assinaturas",
-        "pontos": 1,
-        "sinais": [
-          "produto_recompra (+1): \"sua loja de artigos esportivos com preços incríveis\" [site (extraído pela IA): https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Recorrência potencial não é recorrência atual."
-      },
-      {
-        "produto": "Compra Protegida",
-        "id": "compra_protegida",
-        "pontos": 1,
-        "sinais": [
-          "produto_fisico_entregue (+1): \"ENTREGA EXPRESSA A partir de 2 dias úteis\" [site (extraído pela IA): https://www.netshoes.com.br/]"
-        ],
-        "limitacao": "Requisitos de elegibilidade não estão no kit: não prometer."
-      }
-    ],
-    "pontos_suporte": [
-      {
-        "ponto": "Plataforma não identificada: integração pode exigir API/checkout próprio",
-        "tipo": "hipotese",
-        "evidencia": "nenhum marcador de plataforma conhecido no HTML"
-      },
-      {
-        "ponto": "Canais de atendimento/venda: facebook, instagram, twitter, youtube",
-        "tipo": "fato",
-        "evidencia": "\"link: https://www.facebook.com/Netshoes\" (https://www.netshoes.com.br/)"
-      },
-      {
-        "ponto": "Prazo de entrega informado: Entrega expressa a partir de 2 dias úteis; frete grátis em produtos selecionados",
-        "tipo": "fato",
-        "evidencia": "\"FRETE GRÁTIS Em produtos selecionados Confira as regras ENTREGA EXPRESSA A partir de 2 dias úteis\" (https://www.netshoes.com.br/)"
-      },
-      {
-        "ponto": "Parcelamento em até 10x: dúvidas sobre juros/limite e recusas no cartão",
-        "tipo": "hipotese",
-        "evidencia": "\"as úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituc\" (https://www.netshoes.com.br/)"
-      },
-      {
-        "ponto": "Dúvida esperada: Trocas e devoluções — Calçados e roupas geram dúvidas de tamanho e troca",
-        "tipo": "hipotese",
-        "evidencia": "\"Atendimento Trocas e devoluções Entregas\" (https://www.netshoes.com.br/)"
-      },
-      {
-        "ponto": "Dúvida esperada: Prazo e regras de frete grátis — Frete grátis e entrega expressa dependem de regras e produtos selecionados",
-        "tipo": "hipotese",
-        "evidencia": "\"FRETE GRÁTIS Em produtos selecionados Confira as regras\" (https://www.netshoes.com.br/)"
-      },
-      {
-        "ponto": "Dúvida esperada: Divergência de preço e estoque — O aviso indica que o preço do carrinho não é garantido",
-        "tipo": "hipotese",
-        "evidencia": "\"A inclusão no carrinho não garante o preço e/ou a disponibilidade do produto.\" (https://www.netshoes.com.br/)"
-      },
-      {
-        "ponto": "Dúvida esperada: Pagamento em 2 cartões e parcelamento — Há regra de divisão da compra em dois cartões",
-        "tipo": "hipotese",
-        "evidencia": "\"Divida suas compras em 2 cartões e pague em até 10x sem juros\" (https://www.netshoes.com.br/)"
-      },
-      {
-        "ponto": "Dúvida esperada: Cancelamentos — Há seção própria de cancelamentos",
-        "tipo": "hipotese",
-        "evidencia": "\"Pagamentos Cancelamentos Segurança & Privacidade\" (https://www.netshoes.com.br/)"
-      },
-      {
-        "ponto": "Prazo médio de resposta elevado no Consumidor.gov.br (9.1 dias; solução 91.1%)",
-        "tipo": "fato",
-        "evidencia": "\"Consumidor.gov.br (NETSHOES, 6 meses): 3242 reclamações | Índice de solução 91.1% | Satisfação 3.2/5 | Respondidas 98.9%\" (https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF)"
-      }
-    ],
-    "alertas": [],
-    "reputacao": {
-      "reclame_aqui": {
-        "status_coleta": "fonte_indisponivel",
-        "slug": "netshoes",
-        "url": "https://www.reclameaqui.com.br/empresa/netshoes/",
-        "selo_no_site": false,
-        "classificacao": "desconhecido",
-        "nota_geral": null,
-        "taxa_resolvidas_pct": null,
-        "taxa_respondidas_pct": null,
-        "voltaria_negocio_pct": null,
-        "nota_consumidor": null,
-        "total_reclamacoes": null,
-        "motivo": "Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)"
-      },
-      "consumidor_gov": {
-        "encontrado": true,
-        "empresa": "NETSHOES",
-        "segmentos": "Comércio Eletrônico",
-        "periodo": "6 meses",
-        "url": "https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF",
-        "total_reclamacoes": 3242,
-        "taxa_resolvidas_pct": 91.1,
-        "satisfacao_1_5": 3.2,
-        "taxa_respondidas_pct": 98.9,
-        "prazo_medio_dias": 9.1
-      },
-      "opiniao_site": {},
-      "procon_sp": {
-        "encontrado": false
-      },
-      "metricas_opiniao_cliente": {
-        "taxa_reclamacoes_resolvidas_pct": 91.1,
-        "fonte_taxa_resolvidas": "Consumidor.gov.br",
-        "taxa_resposta_pct": 98.9,
-        "prazo_medio_resposta_dias": 9.1,
-        "satisfacao_cliente_0_100": 80,
-        "origem_satisfacao": "Consumidor.gov.br (SENACON)",
-        "sentimento_classificacao": "excelente",
-        "total_avaliacoes_ou_reclamacoes": 3242,
-        "observacoes": [
-          "Reclame Aqui bloqueou coleta automatizada (HTTP 403); taxa de reclamações resolvidas obtida via Consumidor.gov.br."
-        ]
-      }
-    },
-    "evidencias": [
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as categorias REELS CUPONS INFANTIL FUTEBO",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Institucional Sobre a Netshoes Política de Privacidade Prog",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "link 'Em produtos selecionados Confira as regras': /institucional/regulamentos#frete-gratis",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "link 'Política de Privacidade': /institucional/politica-de-privacidade",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "regras",
-        "url": "config/portfolio.json",
-        "trecho": "aceita_cartao (+2): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "regras",
-        "url": "config/portfolio.json",
-        "trecho": "marketplace_multivendedor (+3): \"& Privacidade Como Comprar Acessibilidade Netshoes Empresas Marketplace Netshoes Central d\" [site: https://www.netshoes.com.br/]",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "regras",
-        "url": "config/portfolio.json",
-        "trecho": "vende_online (+3): \"Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as ca\" [site: https://www.netshoes.com.br/]",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "link: https://www.facebook.com/Netshoes",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "link: https://www.instagram.com/netshoes",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "link: https://twitter.com/netshoes",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "link: https://www.youtube.com/netshoes",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "os da Lei. NS2.Com Internet S/A - CNPJ: 09.339.936/0001-16 - R MARIA PRESTES MAIA nº 300 - 2º Anda",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "BrasilAPI CNPJ",
-        "url": "https://brasilapi.com.br/api/cnpj/v1/09339936000116",
-        "trecho": "NS2.COM INTERNET S.A. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2007-11-30",
-        "data": "2026-12-05T15:20:12+00:00"
-      },
-      {
-        "fonte": "site (extraído pela IA)",
-        "url": "https://www.netshoes.com.br/",
-        "trecho": "Encontre roupas, suplementos, tênis, chuteiras e mais na Netshoes, sua loja de artigos esportivos",
-        "data": "2026-12-05T15:20:13+00:00"
-      },
-      {
-        "fonte": "Consumidor.gov.br",
-        "url": "https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF",
-        "trecho": "Consumidor.gov.br (NETSHOES, 6 meses): 3242 reclamações | Índice de solução 91.1% | Satisfação 3.2/5 | Respondidas 98.9% | Prazo médio 9.1 dias",
-        "data": "2026-12-05T15:20:13+00:00"
-      }
-    ],
-    "limitacoes": [
-      "Página extra não coletada (https://www.netshoes.com.br/institucional/acessibilidade): site recusou o acesso (HTTP 403)",
-      "Idade do domínio (netshoes.com.br): RDAP indisponível e Wayback retornou HTTP 403",
-      "Reclame Aqui (https://www.reclameaqui.com.br/empresa/netshoes/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
-      "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
-      "Palavras candidatas da política encontradas, mas a IA classificou como permitido: 'whey' (suplementos_nutraceuticos)",
-      "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
-      "Critérios de risco sem dado (desconhecido, fora da nota): seguranca_confiabilidade"
-    ],
-    "posicao_fila": 16,
-    "versao_prompt": "extracao-683eeaba",
-    "data_analise": "2026-12-05T15:20:12+00:00",
-    "dominio": "netshoes.com.br",
-    "criterios": {
-      "potencial": {
-        "maturidade_ecommerce": {
-          "nivel": 2,
-          "motivo": "carrinho + 1 meio de pagamento (cartao)",
-          "evidencias": [
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as categorias REELS CUPONS INFANTIL FUTEBO",
-              "data": "2026-12-05T15:20:12+00:00"
-            },
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Institucional Sobre a Netshoes Política de Privacidade Prog",
-              "data": "2026-12-05T15:20:12+00:00"
-            },
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "link 'Em produtos selecionados Confira as regras': /institucional/regulamentos#frete-gratis",
-              "data": "2026-12-05T15:20:12+00:00"
-            },
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "link 'Política de Privacidade': /institucional/politica-de-privacidade",
-              "data": "2026-12-05T15:20:12+00:00"
-            }
-          ]
-        },
-        "fit_portfolio": {
-          "nivel": 5,
-          "motivo": "8 produto(s) com fit: Antifraude com IA, Split, Pagamentos (cartão, Pix e boleto), Recuperação de negados no cartão, Store Credits (cashback), Recuperação de chargeback, Recuperação de carrinho abandonado, Antecipação",
-          "evidencias": [
-            {
-              "fonte": "regras",
-              "url": "config/portfolio.json",
-              "trecho": "aceita_cartao (+2): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
-              "data": ""
-            },
-            {
-              "fonte": "regras",
-              "url": "config/portfolio.json",
-              "trecho": "marketplace_multivendedor (+3): \"& Privacidade Como Comprar Acessibilidade Netshoes Empresas Marketplace Netshoes Central d\" [site: https://www.netshoes.com.br/]",
-              "data": ""
-            },
-            {
-              "fonte": "regras",
-              "url": "config/portfolio.json",
-              "trecho": "vende_online (+3): \"Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as ca\" [site: https://www.netshoes.com.br/]",
-              "data": ""
-            }
-          ]
-        },
-        "porte_presenca": {
-          "nivel": 5,
-          "motivo": "marketplace próprio",
-          "evidencias": [
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "link: https://www.facebook.com/Netshoes",
-              "data": "2026-12-05T15:20:12+00:00"
-            },
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "link: https://www.instagram.com/netshoes",
-              "data": "2026-12-05T15:20:12+00:00"
-            },
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "link: https://twitter.com/netshoes",
-              "data": "2026-12-05T15:20:12+00:00"
-            },
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "link: https://www.youtube.com/netshoes",
-              "data": "2026-12-05T15:20:12+00:00"
-            }
-          ]
-        },
-        "oportunidades_melhoria": {
-          "nivel": 4,
-          "motivo": "4 lacuna(s): sem Pix, sem boleto, sem cashback/fidelidade, sem recorrência apesar de produto de recompra",
-          "evidencias": [
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Institucional Sobre a Netshoes Política de Privacidade Prog",
-              "data": "2026-12-05T15:20:12+00:00"
-            }
-          ]
-        },
-        "identificacao_empresarial": {
-          "nivel": 4,
-          "motivo": "CNPJ ativo na base pública",
-          "evidencias": [
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "os da Lei. NS2.Com Internet S/A - CNPJ: 09.339.936/0001-16 - R MARIA PRESTES MAIA nº 300 - 2º Anda",
-              "data": "2026-12-05T15:20:12+00:00"
-            },
-            {
-              "fonte": "BrasilAPI CNPJ",
-              "url": "https://brasilapi.com.br/api/cnpj/v1/09339936000116",
-              "trecho": "NS2.COM INTERNET S.A. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2007-11-30",
-              "data": "2026-12-05T15:20:12+00:00"
-            }
-          ]
-        }
-      },
-      "risco": {
-        "transparencia_empresarial": {
-          "nivel": 2,
-          "motivo": "CNPJ ativo, mas razão social (NS2.COM INTERNET S.A.) não bate com a marca",
-          "evidencias": [
-            {
-              "fonte": "site",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "os da Lei. NS2.Com Internet S/A - CNPJ: 09.339.936/0001-16 - R MARIA PRESTES MAIA nº 300 - 2º Anda",
-              "data": "2026-12-05T15:20:12+00:00"
-            },
-            {
-              "fonte": "BrasilAPI CNPJ",
-              "url": "https://brasilapi.com.br/api/cnpj/v1/09339936000116",
-              "trecho": "NS2.COM INTERNET S.A. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2007-11-30",
-              "data": "2026-12-05T15:20:12+00:00"
-            }
-          ]
-        },
-        "politica_produtos": {
-          "nivel": 2,
-          "motivo": "categoria permitida (IA, trecho conferido); histórico de contestação: eletrônicos, eletronicos",
-          "evidencias": [
-            {
-              "fonte": "site (extraído pela IA)",
-              "url": "https://www.netshoes.com.br/",
-              "trecho": "Encontre roupas, suplementos, tênis, chuteiras e mais na Netshoes, sua loja de artigos esportivos",
-              "data": "2026-12-05T15:20:13+00:00"
-            }
-          ]
-        },
-        "reputacao": {
-          "nivel": 0,
-          "motivo": "Consumidor.gov.br (NETSHOES, 6 meses): taxa de solução 91.1%, satisfação 3.2/5, respondidas 98.9% (3242 reclamações)",
-          "evidencias": [
-            {
-              "fonte": "Consumidor.gov.br",
-              "url": "https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF",
-              "trecho": "Consumidor.gov.br (NETSHOES, 6 meses): 3242 reclamações | Índice de solução 91.1% | Satisfação 3.2/5 | Respondidas 98.9% | Prazo médio 9.1 dias",
-              "data": "2026-12-05T15:20:13+00:00"
-            }
-          ]
-        },
-        "seguranca_confiabilidade": {
-          "nivel": null,
-          "motivo": "idade do domínio não verificada",
-          "evidencias": []
-        },
-        "atividade_suspeita": {
-          "nivel": 0,
-          "motivo": "0 sinal(is): nenhum",
-          "evidencias": []
-        }
-      }
-    },
-    "modelo_ia": "anthropic:claude-sonnet-5-5",
-    "status_ia": "ok",
-    "nome_loja": "Netshoes",
-    "sinais_resumo": {
-      "titulo": "Loja de Artigos Esportivos Online | Netshoes",
-      "meta_descricao": "Encontre roupas, suplementos, tênis, chuteiras e mais na Netshoes, sua loja de artigos esportivos com preços incríveis. Visite-nos agora e aproveite!",
-      "cnpj": "09339936000116",
-      "meios_pagamento": [
-        "cartao"
-      ],
-      "parcelamento_max": 10,
-      "tem_carrinho": true,
-      "redes_sociais": [
-        "facebook",
-        "instagram",
-        "twitter",
-        "youtube"
-      ],
-      "politicas": {
-        "troca": true,
-        "privacidade": true,
-        "entrega": true
-      },
-      "https": true,
-      "marketplace": true,
-      "lojas_fisicas": true,
-      "afiliados": true,
-      "telefone_endereco": true,
-      "nome_loja": "Netshoes",
-      "segmento": "Artigos esportivos e fitness (varejo online de calçados, vestuário, suplementos e acessórios)",
-      "categorias": [
-        "Calçados",
-        "Roupas",
-        "Acessórios",
-        "Suplementos",
-        "Acessórios Fitness",
-        "Infantil",
-        "Eletrônicos",
-        "Bicicletas",
-        "Perfumes"
-      ],
-      "fisico_digital": "fisico",
-      "publico_alvo": "Consumidor final (B2C) praticante de esportes e fitness, homens, mulheres e crianças; também há área para empresas",
-      "prazo_entrega": "Entrega expressa a partir de 2 dias úteis; frete grátis em produtos selecionados",
-      "categoria_risco": {
-        "valor": "permitido",
-        "id_politica": null
-      },
-      "duvidas_suporte": [
-        {
-          "tema": "Trocas e devoluções",
-          "por_que": "Calçados e roupas geram dúvidas de tamanho e troca",
-          "evidencia": "Atendimento Trocas e devoluções Entregas",
-          "url": "https://www.netshoes.com.br/"
-        },
-        {
-          "tema": "Prazo e regras de frete grátis",
-          "por_que": "Frete grátis e entrega expressa dependem de regras e produtos selecionados",
-          "evidencia": "FRETE GRÁTIS Em produtos selecionados Confira as regras",
-          "url": "https://www.netshoes.com.br/"
-        },
-        {
-          "tema": "Divergência de preço e estoque",
-          "por_que": "O aviso indica que o preço do carrinho não é garantido",
-          "evidencia": "A inclusão no carrinho não garante o preço e/ou a disponibilidade do produto.",
-          "url": "https://www.netshoes.com.br/"
-        },
-        {
-          "tema": "Pagamento em 2 cartões e parcelamento",
-          "por_que": "Há regra de divisão da compra em dois cartões",
-          "evidencia": "Divida suas compras em 2 cartões e pague em até 10x sem juros",
-          "url": "https://www.netshoes.com.br/"
-        },
-        {
-          "tema": "Cancelamentos",
-          "por_que": "Há seção própria de cancelamentos",
-          "evidencia": "Pagamentos Cancelamentos Segurança & Privacidade",
-          "url": "https://www.netshoes.com.br/"
-        }
-      ],
-      "sinais_suspeitos": [],
-      "cnpj_dados": {
-        "razao_social": "NS2.COM INTERNET S.A.",
-        "nome_fantasia": "",
-        "situacao": "ATIVA",
-        "porte": "DEMAIS",
-        "abertura": "2007-11-30",
-        "cnae": "Comércio varejista de artigos esportivos",
-        "bate_marca": false,
-        "dominio_no_nome": false
-      },
-      "procon": {
-        "encontrado": false
-      },
-      "reclame_aqui": {
-        "status_coleta": "fonte_indisponivel",
-        "slug": "netshoes",
-        "url": "https://www.reclameaqui.com.br/empresa/netshoes/",
-        "selo_no_site": false,
-        "classificacao": "desconhecido",
-        "nota_geral": null,
-        "taxa_resolvidas_pct": null,
-        "taxa_respondidas_pct": null,
-        "voltaria_negocio_pct": null,
-        "nota_consumidor": null,
-        "total_reclamacoes": null,
-        "motivo": "Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)"
-      },
-      "consumidor_gov": {
-        "encontrado": true,
-        "empresa": "NETSHOES",
-        "segmentos": "Comércio Eletrônico",
-        "periodo": "6 meses",
-        "url": "https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF",
-        "total_reclamacoes": 3242,
-        "taxa_resolvidas_pct": 91.1,
-        "satisfacao_1_5": 3.2,
-        "taxa_respondidas_pct": 98.9,
-        "prazo_medio_dias": 9.1
-      }
-    },
-    "quadrante": "A",
-    "prioridade": 60.04,
-    "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "78",
@@ -10832,7 +10250,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 17,
+    "posicao_fila": 16,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:33+00:00",
     "dominio": "maperia.com.br",
@@ -11175,7 +10593,8 @@
     "quadrante": "A",
     "prioridade": 59.94,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "65",
@@ -11462,7 +10881,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 18,
+    "posicao_fila": 17,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:50+00:00",
     "dominio": "beide.com.br",
@@ -11777,7 +11196,8 @@
     "quadrante": "A",
     "prioridade": 59.16,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "72",
@@ -12047,7 +11467,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 19,
+    "posicao_fila": 18,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:16+00:00",
     "dominio": "olicafes.com.br",
@@ -12330,7 +11750,8 @@
     "quadrante": "A",
     "prioridade": 57.85,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "61",
@@ -12593,7 +12014,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 20,
+    "posicao_fila": 19,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:42+00:00",
     "dominio": "fila.com.br",
@@ -12900,7 +12321,8 @@
     "quadrante": "A",
     "prioridade": 57.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "56",
@@ -13206,7 +12628,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 21,
+    "posicao_fila": 20,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:31+00:00",
     "dominio": "zissou.com.br",
@@ -13523,7 +12945,8 @@
     "quadrante": "A",
     "prioridade": 56.96,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "44",
@@ -13856,7 +13279,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 22,
+    "posicao_fila": 21,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:56+00:00",
     "dominio": "terabyteshop.com.br",
@@ -14194,7 +13617,8 @@
     "quadrante": "A",
     "prioridade": 56.7,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "60",
@@ -14486,7 +13910,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 23,
+    "posicao_fila": 22,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:42+00:00",
     "dominio": "cvc.com.br",
@@ -14801,7 +14225,8 @@
     "quadrante": "A",
     "prioridade": 56.28,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "76",
@@ -15122,7 +14547,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 24,
+    "posicao_fila": 23,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:31+00:00",
     "dominio": "muskinha.com.br",
@@ -15420,7 +14845,8 @@
     "quadrante": "A",
     "prioridade": 56.09,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "15",
@@ -15751,7 +15177,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 25,
+    "posicao_fila": 24,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:27+00:00",
     "dominio": "insiderstore.com.br",
@@ -16110,7 +15536,8 @@
     "quadrante": "A",
     "prioridade": 55.68,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "100",
@@ -16503,7 +15930,7 @@
       "Palavras candidatas da política encontradas, mas a IA classificou como permitido: 'carro' (veiculos_automotores); 'moto' (veiculos_automotores); 'veículo' (veiculos_automotores); 'patinete elétrico' (veiculos); 'bicicleta elétrica' (veiculos)",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais."
     ],
-    "posicao_fila": 26,
+    "posicao_fila": 25,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:24:05+00:00",
     "dominio": "colombo.com.br",
@@ -16903,7 +16330,8 @@
     "quadrante": "A",
     "prioridade": 54.12,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "8",
@@ -17230,7 +16658,7 @@
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais."
     ],
-    "posicao_fila": 27,
+    "posicao_fila": 26,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:05+00:00",
     "dominio": "lojasrenner.com.br",
@@ -17535,7 +16963,8 @@
     "quadrante": "A",
     "prioridade": 53.95,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "47",
@@ -17868,7 +17297,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 28,
+    "posicao_fila": 27,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:01+00:00",
     "dominio": "chillibeans.com.br",
@@ -18232,7 +17661,8 @@
     "quadrante": "A",
     "prioridade": 53.94,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "73",
@@ -18505,7 +17935,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 29,
+    "posicao_fila": 28,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:15+00:00",
     "dominio": "pipogourmet.com.br",
@@ -18801,7 +18231,8 @@
     "quadrante": "A",
     "prioridade": 53.76,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "32",
@@ -19117,7 +18548,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 30,
+    "posicao_fila": 29,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:11+00:00",
     "dominio": "maxtitanium.com.br",
@@ -19449,7 +18880,8 @@
     "quadrante": "A",
     "prioridade": 53.28,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "51",
@@ -19799,7 +19231,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 31,
+    "posicao_fila": 30,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:14+00:00",
     "dominio": "rihappy.com.br",
@@ -20151,7 +19583,8 @@
     "quadrante": "A",
     "prioridade": 52.44,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "40",
@@ -20520,7 +19953,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 32,
+    "posicao_fila": 31,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:42+00:00",
     "dominio": "cobasi.com.br",
@@ -20870,7 +20303,8 @@
     "quadrante": "A",
     "prioridade": 51.24,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "79",
@@ -21189,7 +20623,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 33,
+    "posicao_fila": 32,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:33+00:00",
     "dominio": "issonaoeumjogo.com",
@@ -21503,7 +20937,8 @@
     "quadrante": "A",
     "prioridade": 50.4,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "54",
@@ -21868,7 +21303,7 @@
       "Citação da IA descartada (não existe no texto coletado): duvidas_suporte_esperadas: trecho não encontrado no site ('Pontos stix Benefícios Univers Cupons')",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais."
     ],
-    "posicao_fila": 34,
+    "posicao_fila": 33,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:19+00:00",
     "dominio": "drogaraia.com.br",
@@ -22221,7 +21656,8 @@
     "quadrante": "A",
     "prioridade": 49.14,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "45",
@@ -22533,7 +21969,7 @@
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais."
     ],
-    "posicao_fila": 35,
+    "posicao_fila": 34,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:55+00:00",
     "dominio": "wine.com.br",
@@ -22865,7 +22301,8 @@
     "quadrante": "A",
     "prioridade": 48.96,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "34",
@@ -23194,7 +22631,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 36,
+    "posicao_fila": 35,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:21+00:00",
     "dominio": "essentialnutrition.com.br",
@@ -23538,7 +22975,8 @@
     "quadrante": "A",
     "prioridade": 48.8,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "33",
@@ -23898,7 +23336,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 37,
+    "posicao_fila": 36,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:19+00:00",
     "dominio": "integralmedica.com.br",
@@ -24253,7 +23691,8 @@
     "quadrante": "A",
     "prioridade": 45.14,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "68",
@@ -24566,7 +24005,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 38,
+    "posicao_fila": 37,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:04+00:00",
     "dominio": "nerduniverse.com.br",
@@ -24890,7 +24329,8 @@
     "quadrante": "A",
     "prioridade": 44.73,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "39",
@@ -25199,7 +24639,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 39,
+    "posicao_fila": 38,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:39+00:00",
     "dominio": "petz.com.br",
@@ -25511,7 +24951,8 @@
     "quadrante": "A",
     "prioridade": 43.92,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "64",
@@ -25851,7 +25292,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 40,
+    "posicao_fila": 39,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:50+00:00",
     "dominio": "elgatostore.com.br",
@@ -26189,7 +25630,8 @@
     "quadrante": "A",
     "prioridade": 42.7,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "53",
@@ -26560,7 +26002,7 @@
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais."
     ],
-    "posicao_fila": 41,
+    "posicao_fila": 40,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:17+00:00",
     "dominio": "drogasil.com.br",
@@ -26921,7 +26363,8 @@
     "quadrante": "B",
     "prioridade": 46.02,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "80",
@@ -27282,7 +26725,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 42,
+    "posicao_fila": 41,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:41+00:00",
     "dominio": "vegpet.com.br",
@@ -27636,7 +27079,8 @@
     "quadrante": "B",
     "prioridade": 41.89,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "74",
@@ -27961,7 +27405,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 43,
+    "posicao_fila": 42,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:21+00:00",
     "dominio": "philipmead.com.br",
@@ -28302,7 +27746,8 @@
     "quadrante": "B",
     "prioridade": 41.61,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "71",
@@ -28631,7 +28076,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 44,
+    "posicao_fila": 43,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:12+00:00",
     "dominio": "maismu.com.br",
@@ -28953,7 +28398,736 @@
     "quadrante": "B",
     "prioridade": 41.44,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
+  },
+  {
+    "id": "11",
+    "url_original": "https://www.netshoes.com.br/",
+    "url_normalizada": "https://www.netshoes.com.br/",
+    "status": "ok",
+    "motivo_erro": "",
+    "segmento": "Artigos esportivos e moda esportiva (calçados, roupas, acessórios, suplementos e fitness)",
+    "potencial": 79,
+    "risco": 49,
+    "cobertura": 0.95,
+    "confianca": "alta",
+    "nivel_risco": "revisao_humana",
+    "politica_achados": "veiculos: Revisão humana: item isolado no catálogo: patinete elétrico (veículos como motos, carros e patinetes) — confirmar manualmente. | suplementos_nutraceuticos: Revisão humana: suplementos, nutracêuticos e chás com alegação de saúde (referência internacional; para lojas brasileiras, tratado como zona cinzenta). | armas: Revisão humana: item isolado no catálogo: airsoft (armas, munições, explosivos, fogos de artifício e réplicas de armas) — confirmar manualmente. | itens_taticos: Revisão humana: item isolado no catálogo: equipamento tático (itens táticos ambíguos (exige revisão para confirmar que não são armas ou acessórios proibidos)) — confirmar manualmente.",
+    "politica_evidencias": "\"URL do catálogo: netshoes.com.br/p/patinete-eletrico-bikelete-drop-gox06-250w-preto-EYI-002C-006\" (https://www.netshoes.com.br/p/patinete-eletrico-bikelete-drop-gox06-250w-preto-EYI-002C-006) | \"Suplementos Whey Protein Creatina Vitaminas Pré-treino Alimentação Saudável Ver tudo de Suplementos Nossas Marcas Soldiers Topway Guday Dux Yopro Integral Médic\" (https://www.netshoes.com.br/) | \"URL do catálogo: netshoes.com.br/airsoft\" (https://www.netshoes.com.br/airsoft) | \"URL do catálogo: netshoes.com.br/airsoft/equipamento-tatico\" (https://www.netshoes.com.br/airsoft/equipamento-tatico)",
+    "politica_cobertura": {
+      "fontes": [
+        "home",
+        "menu",
+        "sitemap"
+      ],
+      "home_paginas": 1,
+      "menu_links": 247,
+      "sitemap_status": "ok",
+      "sitemap_arquivos": 5,
+      "sitemap_total_sub_sitemaps": 78,
+      "sitemap_urls": 6578,
+      "parcial": false,
+      "motivo_sitemap": "",
+      "texto": "Política verificada em: home, menu e sitemap (6.578 URLs)",
+      "resumo_curto": "home, menu e sitemap (6.578 URLs)"
+    },
+    "squad": "Enterprise",
+    "justificativa_squad": "Regra 2 (Enterprise, ≥2 sinais): marketplace/multivendedor — \"& Privacidade Como Comprar Acessibilidade Netshoes Empresas Marketplace Netshoes\" [site: https://www.netshoes.com.br/]; porte CNPJ 'DEMAIS' — \"NS2.COM INTERNET S.A. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura\" [BrasilAPI CNPJ: https://brasilapi.com.br/api/cnpj/v1/09339936000116]; lojas físicas/presença declarada — \"Integridade Blog Black Friday Magalu Black Friday Netshoes Lojas Físicas Especia\" [site: https://www.netshoes.com.br/]. Sinais growth: redes sociais linkadas: facebook, instagram, twitter, youtube — \"link: https://www.facebook.com/Netshoes\" [site: https://www.netshoes.com.br/].",
+    "produtos_ordenados": [
+      {
+        "produto": "Antifraude com IA",
+        "id": "antifraude",
+        "pontos": 4,
+        "sinais": [
+          "aceita_cartao (+2): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
+          "categoria_visada_fraude (+2): \"Encontre roupas, suplementos, tênis, chuteiras e mais na Netshoes, sua loja de artigos esp\" [site (extraído pela IA): https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Não conhecemos a taxa real de fraude."
+      },
+      {
+        "produto": "Split",
+        "id": "split",
+        "pontos": 4,
+        "sinais": [
+          "marketplace_multivendedor (+3): \"& Privacidade Como Comprar Acessibilidade Netshoes Empresas Marketplace Netshoes Central d\" [site: https://www.netshoes.com.br/]",
+          "afiliados_ou_parceiros (+1): \"dito Institucional Sobre a Netshoes Política de Privacidade Programa de Afiliados Soluções\" [site: https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Confirmar modelo de repasse."
+      },
+      {
+        "produto": "Pagamentos (cartão, Pix e boleto)",
+        "id": "pagamentos",
+        "pontos": 3,
+        "sinais": [
+          "vende_online (+3): \"Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as ca\" [site: https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Não sabemos o processador atual nem as taxas."
+      },
+      {
+        "produto": "Recuperação de negados no cartão",
+        "id": "recuperacao_negados",
+        "pontos": 3,
+        "sinais": [
+          "aceita_cartao (+2): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
+          "parcelamento_longo (+1): \"as úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituc\" [site: https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Não conhecemos a taxa de recusa."
+      },
+      {
+        "produto": "Store Credits (cashback)",
+        "id": "store_credits",
+        "pontos": 3,
+        "sinais": [
+          "produto_recompra (+2): \"Encontre roupas, suplementos, tênis, chuteiras e mais na Netshoes, sua loja de artigos esp\" [site (extraído pela IA): https://www.netshoes.com.br/]",
+          "sem_programa_fidelidade (+1): \"nenhuma menção a cashback/fidelidade no texto coletado\" [site: https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Não conhecemos a taxa de recompra."
+      },
+      {
+        "produto": "Recuperação de chargeback",
+        "id": "recuperacao_chargeback",
+        "pontos": 3,
+        "sinais": [
+          "aceita_cartao (+1): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
+          "produto_fisico_entregue (+1): \"ENTREGA EXPRESSA A partir de 2 dias úteis\" [site (extraído pela IA): https://www.netshoes.com.br/]",
+          "categoria_visada_fraude (+1): \"Encontre roupas, suplementos, tênis, chuteiras e mais na Netshoes, sua loja de artigos esp\" [site (extraído pela IA): https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Não conhecemos o volume de chargebacks."
+      },
+      {
+        "produto": "Recuperação de carrinho abandonado",
+        "id": "recuperacao_carrinho",
+        "pontos": 2,
+        "sinais": [
+          "tem_carrinho (+2): \"Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as ca\" [site: https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Não conhecemos a taxa de abandono real."
+      },
+      {
+        "produto": "Antecipação",
+        "id": "antecipacao",
+        "pontos": 2,
+        "sinais": [
+          "parcelamento_longo (+2): \"as úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituc\" [site: https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Não conhecemos o fluxo de caixa do lojista."
+      },
+      {
+        "produto": "Assinaturas",
+        "id": "assinaturas",
+        "pontos": 1,
+        "sinais": [
+          "produto_recompra (+1): \"Encontre roupas, suplementos, tênis, chuteiras e mais na Netshoes, sua loja de artigos esp\" [site (extraído pela IA): https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Recorrência potencial não é recorrência atual."
+      },
+      {
+        "produto": "Compra Protegida",
+        "id": "compra_protegida",
+        "pontos": 1,
+        "sinais": [
+          "produto_fisico_entregue (+1): \"ENTREGA EXPRESSA A partir de 2 dias úteis\" [site (extraído pela IA): https://www.netshoes.com.br/]"
+        ],
+        "limitacao": "Requisitos de elegibilidade não estão no kit: não prometer."
+      }
+    ],
+    "pontos_suporte": [
+      {
+        "ponto": "Plataforma não identificada: integração pode exigir API/checkout próprio",
+        "tipo": "hipotese",
+        "evidencia": "nenhum marcador de plataforma conhecido no HTML"
+      },
+      {
+        "ponto": "Canais de atendimento/venda: facebook, instagram, twitter, youtube",
+        "tipo": "fato",
+        "evidencia": "\"link: https://www.facebook.com/Netshoes\" (https://www.netshoes.com.br/)"
+      },
+      {
+        "ponto": "Prazo de entrega informado: Expressa a partir de 2 dias úteis; frete grátis em produtos selecionados",
+        "tipo": "fato",
+        "evidencia": "\"FRETE GRÁTIS Em produtos selecionados Confira as regras ENTREGA EXPRESSA A partir de 2 dias úteis Confira as regras\" (https://www.netshoes.com.br/)"
+      },
+      {
+        "ponto": "Parcelamento em até 10x: dúvidas sobre juros/limite e recusas no cartão",
+        "tipo": "hipotese",
+        "evidencia": "\"as úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituc\" (https://www.netshoes.com.br/)"
+      },
+      {
+        "ponto": "Dúvida esperada: Trocas e devoluções — Grande volume de calçados e roupas, com dúvidas de tamanho e troca.",
+        "tipo": "hipotese",
+        "evidencia": "\"Atendimento Trocas e devoluções Entregas Minha Conta Meus Pedidos\" (https://www.netshoes.com.br/)"
+      },
+      {
+        "ponto": "Dúvida esperada: Prazo e regras de frete — Frete grátis e entrega expressa dependem de regras e produtos selecionados.",
+        "tipo": "hipotese",
+        "evidencia": "\"FRETE GRÁTIS Em produtos selecionados Confira as regras\" (https://www.netshoes.com.br/)"
+      },
+      {
+        "ponto": "Dúvida esperada: Preço e disponibilidade no carrinho — O site informa que o preço do carrinho pode divergir do da tela de pagamento.",
+        "tipo": "hipotese",
+        "evidencia": "\"A inclusão no carrinho não garante o preço e/ou a disponibilidade do produto.\" (https://www.netshoes.com.br/)"
+      },
+      {
+        "ponto": "Dúvida esperada: Pagamento com dois cartões e parcelamento — Há opção de dividir a compra em 2 cartões com parcelamento em até 10x.",
+        "tipo": "hipotese",
+        "evidencia": "\"Divida suas compras em 2 cartões e pague em até 10x sem juros\" (https://www.netshoes.com.br/)"
+      },
+      {
+        "ponto": "Prazo médio de resposta elevado no Consumidor.gov.br (9.1 dias; solução 91.1%)",
+        "tipo": "fato",
+        "evidencia": "\"Consumidor.gov.br (NETSHOES, 6 meses): 3242 reclamações | Índice de solução 91.1% | Satisfação 3.2/5 | Respondidas 98.9%\" (https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF)"
+      }
+    ],
+    "alertas": [
+      {
+        "alerta": "Revisão humana: item isolado no catálogo: patinete elétrico (veículos como motos, carros e patinetes) — confirmar manualmente.",
+        "fonte": "sitemap",
+        "url": "https://www.netshoes.com.br/p/patinete-eletrico-bikelete-drop-gox06-250w-preto-EYI-002C-006",
+        "trecho": "URL do catálogo: netshoes.com.br/p/patinete-eletrico-bikelete-drop-gox06-250w-preto-EYI-002C-006",
+        "id_politica": "veiculos"
+      },
+      {
+        "alerta": "Revisão humana: suplementos, nutracêuticos e chás com alegação de saúde (referência internacional; para lojas brasileiras, tratado como zona cinzenta).",
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "Suplementos Whey Protein Creatina Vitaminas Pré-treino Alimentação Saudável Ver tudo de Suplementos Nossas Marcas Soldiers Topway Guday Dux Yopro Integral Médica",
+        "id_politica": "suplementos_nutraceuticos"
+      },
+      {
+        "alerta": "Revisão humana: item isolado no catálogo: airsoft (armas, munições, explosivos, fogos de artifício e réplicas de armas) — confirmar manualmente.",
+        "fonte": "sitemap",
+        "url": "https://www.netshoes.com.br/airsoft",
+        "trecho": "URL do catálogo: netshoes.com.br/airsoft",
+        "id_politica": "armas"
+      },
+      {
+        "alerta": "Revisão humana: item isolado no catálogo: equipamento tático (itens táticos ambíguos (exige revisão para confirmar que não são armas ou acessórios proibidos)) — confirmar manualmente.",
+        "fonte": "sitemap",
+        "url": "https://www.netshoes.com.br/airsoft/equipamento-tatico",
+        "trecho": "URL do catálogo: netshoes.com.br/airsoft/equipamento-tatico",
+        "id_politica": "itens_taticos"
+      },
+      {
+        "alerta": "Risco em atividade_suspeita (nível 4/5): 2 sinal(is): Menção a patinetes no menu; não é possível confirmar se são elétricos (política restrita 'veiculos'). Requer verificação no catálogo., Bicicletas listadas no menu; não é possível confirmar se são elétricas (apenas 'Bicicletas Ergométricas' e 'Bicicletas' aparecem).",
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "P Patinetes Patins Perfumes S Saúde e Bem estar Suplementos"
+      }
+    ],
+    "reputacao": {
+      "reclame_aqui": {
+        "status_coleta": "fonte_indisponivel",
+        "slug": "netshoes",
+        "url": "https://www.reclameaqui.com.br/empresa/netshoes/",
+        "selo_no_site": false,
+        "classificacao": "desconhecido",
+        "nota_geral": null,
+        "taxa_resolvidas_pct": null,
+        "taxa_respondidas_pct": null,
+        "voltaria_negocio_pct": null,
+        "nota_consumidor": null,
+        "total_reclamacoes": null,
+        "motivo": "Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)"
+      },
+      "consumidor_gov": {
+        "encontrado": true,
+        "empresa": "NETSHOES",
+        "segmentos": "Comércio Eletrônico",
+        "periodo": "6 meses",
+        "url": "https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF",
+        "total_reclamacoes": 3242,
+        "taxa_resolvidas_pct": 91.1,
+        "satisfacao_1_5": 3.2,
+        "taxa_respondidas_pct": 98.9,
+        "prazo_medio_dias": 9.1
+      },
+      "opiniao_site": {},
+      "procon_sp": {
+        "encontrado": false
+      },
+      "metricas_opiniao_cliente": {
+        "taxa_reclamacoes_resolvidas_pct": 91.1,
+        "fonte_taxa_resolvidas": "Consumidor.gov.br",
+        "taxa_resposta_pct": 98.9,
+        "prazo_medio_resposta_dias": 9.1,
+        "satisfacao_cliente_0_100": 80,
+        "origem_satisfacao": "Consumidor.gov.br (SENACON)",
+        "sentimento_classificacao": "excelente",
+        "total_avaliacoes_ou_reclamacoes": 3242,
+        "observacoes": [
+          "Reclame Aqui bloqueou coleta automatizada (HTTP 403); taxa de reclamações resolvidas obtida via Consumidor.gov.br."
+        ]
+      }
+    },
+    "evidencias": [
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as categorias REELS CUPONS INFANTIL FUTEBO",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Institucional Sobre a Netshoes Política de Privacidade Prog",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "link 'Em produtos selecionados Confira as regras': /institucional/regulamentos#frete-gratis",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "link 'Política de Privacidade': /institucional/politica-de-privacidade",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "regras",
+        "url": "config/portfolio.json",
+        "trecho": "aceita_cartao (+2): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "regras",
+        "url": "config/portfolio.json",
+        "trecho": "marketplace_multivendedor (+3): \"& Privacidade Como Comprar Acessibilidade Netshoes Empresas Marketplace Netshoes Central d\" [site: https://www.netshoes.com.br/]",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "regras",
+        "url": "config/portfolio.json",
+        "trecho": "vende_online (+3): \"Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as ca\" [site: https://www.netshoes.com.br/]",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "link: https://www.facebook.com/Netshoes",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "link: https://www.instagram.com/netshoes",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "link: https://twitter.com/netshoes",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "link: https://www.youtube.com/netshoes",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "os da Lei. NS2.Com Internet S/A - CNPJ: 09.339.936/0001-16 - R MARIA PRESTES MAIA nº 300 - 2º Anda",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "BrasilAPI CNPJ",
+        "url": "https://brasilapi.com.br/api/cnpj/v1/09339936000116",
+        "trecho": "NS2.COM INTERNET S.A. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2007-11-30",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "sitemap",
+        "url": "https://www.netshoes.com.br/p/patinete-eletrico-bikelete-drop-gox06-250w-preto-EYI-002C-006",
+        "trecho": "URL do catálogo: netshoes.com.br/p/patinete-eletrico-bikelete-drop-gox06-250w-preto-EYI-002C-006",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "Suplementos Whey Protein Creatina Vitaminas Pré-treino Alimentação Saudável Ver tudo de Suplementos Nossas Marcas Soldiers Topway Guday Dux Yopro Integral Médica",
+        "data": "2026-12-05T16:50:42+00:00"
+      },
+      {
+        "fonte": "sitemap",
+        "url": "https://www.netshoes.com.br/airsoft",
+        "trecho": "URL do catálogo: netshoes.com.br/airsoft",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "sitemap",
+        "url": "https://www.netshoes.com.br/airsoft/equipamento-tatico",
+        "trecho": "URL do catálogo: netshoes.com.br/airsoft/equipamento-tatico",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "Consumidor.gov.br",
+        "url": "https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF",
+        "trecho": "Consumidor.gov.br (NETSHOES, 6 meses): 3242 reclamações | Índice de solução 91.1% | Satisfação 3.2/5 | Respondidas 98.9% | Prazo médio 9.1 dias",
+        "data": "2026-12-05T16:51:52+00:00"
+      },
+      {
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "P Patinetes Patins Perfumes S Saúde e Bem estar Suplementos",
+        "data": "2026-12-05T16:50:42+00:00"
+      },
+      {
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.netshoes.com.br/",
+        "trecho": "Acessórios Fitness Halteres Yoga e Pilates Barras e Puxadores Bicicletas Ergométricas Elásticos e Faixas",
+        "data": "2026-12-05T16:50:42+00:00"
+      }
+    ],
+    "limitacoes": [
+      "Página extra não coletada (https://www.netshoes.com.br/institucional/acessibilidade): site recusou o acesso (HTTP 403)",
+      "Idade do domínio (netshoes.com.br): RDAP indisponível e Wayback retornou HTTP 403",
+      "Reclame Aqui (https://www.reclameaqui.com.br/empresa/netshoes/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
+      "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
+      "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
+      "Critérios de risco sem dado (desconhecido, fora da nota): seguranca_confiabilidade"
+    ],
+    "posicao_fila": 44,
+    "versao_prompt": "extracao-d6f3fe86",
+    "data_analise": "2026-12-05T16:51:52+00:00",
+    "dominio": "netshoes.com.br",
+    "criterios": {
+      "potencial": {
+        "maturidade_ecommerce": {
+          "nivel": 2,
+          "motivo": "carrinho + 1 meio de pagamento (cartao)",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as categorias REELS CUPONS INFANTIL FUTEBO",
+              "data": "2026-12-05T16:51:52+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Institucional Sobre a Netshoes Política de Privacidade Prog",
+              "data": "2026-12-05T16:51:52+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "link 'Em produtos selecionados Confira as regras': /institucional/regulamentos#frete-gratis",
+              "data": "2026-12-05T16:51:52+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "link 'Política de Privacidade': /institucional/politica-de-privacidade",
+              "data": "2026-12-05T16:51:52+00:00"
+            }
+          ]
+        },
+        "fit_portfolio": {
+          "nivel": 5,
+          "motivo": "8 produto(s) com fit: Antifraude com IA, Split, Pagamentos (cartão, Pix e boleto), Recuperação de negados no cartão, Store Credits (cashback), Recuperação de chargeback, Recuperação de carrinho abandonado, Antecipação",
+          "evidencias": [
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "aceita_cartao (+2): \"r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Instituciona\" [site: https://www.netshoes.com.br/]",
+              "data": ""
+            },
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "marketplace_multivendedor (+3): \"& Privacidade Como Comprar Acessibilidade Netshoes Empresas Marketplace Netshoes Central d\" [site: https://www.netshoes.com.br/]",
+              "data": ""
+            },
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "vende_online (+3): \"Cancelar Favoritos Entrar Login Meus Pedidos Endereços Meu Carrinho, 0 itens 0 Todas as ca\" [site: https://www.netshoes.com.br/]",
+              "data": ""
+            }
+          ]
+        },
+        "porte_presenca": {
+          "nivel": 5,
+          "motivo": "marketplace próprio",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "link: https://www.facebook.com/Netshoes",
+              "data": "2026-12-05T16:51:52+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "link: https://www.instagram.com/netshoes",
+              "data": "2026-12-05T16:51:52+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "link: https://twitter.com/netshoes",
+              "data": "2026-12-05T16:51:52+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "link: https://www.youtube.com/netshoes",
+              "data": "2026-12-05T16:51:52+00:00"
+            }
+          ]
+        },
+        "oportunidades_melhoria": {
+          "nivel": 4,
+          "motivo": "4 lacuna(s): sem Pix, sem boleto, sem cashback/fidelidade, sem recorrência apesar de produto de recompra",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "r de 2 dias úteis Confira as regras EM ATÉ 10X SEM JUROS no cartão de crédito Institucional Sobre a Netshoes Política de Privacidade Prog",
+              "data": "2026-12-05T16:51:52+00:00"
+            }
+          ]
+        },
+        "identificacao_empresarial": {
+          "nivel": 4,
+          "motivo": "CNPJ ativo na base pública",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "os da Lei. NS2.Com Internet S/A - CNPJ: 09.339.936/0001-16 - R MARIA PRESTES MAIA nº 300 - 2º Anda",
+              "data": "2026-12-05T16:51:52+00:00"
+            },
+            {
+              "fonte": "BrasilAPI CNPJ",
+              "url": "https://brasilapi.com.br/api/cnpj/v1/09339936000116",
+              "trecho": "NS2.COM INTERNET S.A. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2007-11-30",
+              "data": "2026-12-05T16:51:52+00:00"
+            }
+          ]
+        }
+      },
+      "risco": {
+        "transparencia_empresarial": {
+          "nivel": 2,
+          "motivo": "CNPJ ativo, mas razão social (NS2.COM INTERNET S.A.) não bate com a marca",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "os da Lei. NS2.Com Internet S/A - CNPJ: 09.339.936/0001-16 - R MARIA PRESTES MAIA nº 300 - 2º Anda",
+              "data": "2026-12-05T16:51:52+00:00"
+            },
+            {
+              "fonte": "BrasilAPI CNPJ",
+              "url": "https://brasilapi.com.br/api/cnpj/v1/09339936000116",
+              "trecho": "NS2.COM INTERNET S.A. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2007-11-30",
+              "data": "2026-12-05T16:51:52+00:00"
+            }
+          ]
+        },
+        "politica_produtos": {
+          "nivel": 4,
+          "motivo": "Revisão humana: item isolado no catálogo: patinete elétrico (veículos como motos, carros e patinetes) — confirmar manualmente.",
+          "evidencias": [
+            {
+              "fonte": "sitemap",
+              "url": "https://www.netshoes.com.br/p/patinete-eletrico-bikelete-drop-gox06-250w-preto-EYI-002C-006",
+              "trecho": "URL do catálogo: netshoes.com.br/p/patinete-eletrico-bikelete-drop-gox06-250w-preto-EYI-002C-006",
+              "data": ""
+            },
+            {
+              "fonte": "site (extraído pela IA)",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "Suplementos Whey Protein Creatina Vitaminas Pré-treino Alimentação Saudável Ver tudo de Suplementos Nossas Marcas Soldiers Topway Guday Dux Yopro Integral Médica",
+              "data": "2026-12-05T16:50:42+00:00"
+            },
+            {
+              "fonte": "sitemap",
+              "url": "https://www.netshoes.com.br/airsoft",
+              "trecho": "URL do catálogo: netshoes.com.br/airsoft",
+              "data": ""
+            },
+            {
+              "fonte": "sitemap",
+              "url": "https://www.netshoes.com.br/airsoft/equipamento-tatico",
+              "trecho": "URL do catálogo: netshoes.com.br/airsoft/equipamento-tatico",
+              "data": ""
+            }
+          ]
+        },
+        "reputacao": {
+          "nivel": 0,
+          "motivo": "Consumidor.gov.br (NETSHOES, 6 meses): taxa de solução 91.1%, satisfação 3.2/5, respondidas 98.9% (3242 reclamações)",
+          "evidencias": [
+            {
+              "fonte": "Consumidor.gov.br",
+              "url": "https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF",
+              "trecho": "Consumidor.gov.br (NETSHOES, 6 meses): 3242 reclamações | Índice de solução 91.1% | Satisfação 3.2/5 | Respondidas 98.9% | Prazo médio 9.1 dias",
+              "data": "2026-12-05T16:51:52+00:00"
+            }
+          ]
+        },
+        "seguranca_confiabilidade": {
+          "nivel": null,
+          "motivo": "idade do domínio não verificada",
+          "evidencias": []
+        },
+        "atividade_suspeita": {
+          "nivel": 4,
+          "motivo": "2 sinal(is): Menção a patinetes no menu; não é possível confirmar se são elétricos (política restrita 'veiculos'). Requer verificação no catálogo., Bicicletas listadas no menu; não é possível confirmar se são elétricas (apenas 'Bicicletas Ergométricas' e 'Bicicletas' aparecem).",
+          "evidencias": [
+            {
+              "fonte": "site (extraído pela IA)",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "P Patinetes Patins Perfumes S Saúde e Bem estar Suplementos",
+              "data": "2026-12-05T16:50:42+00:00"
+            },
+            {
+              "fonte": "site (extraído pela IA)",
+              "url": "https://www.netshoes.com.br/",
+              "trecho": "Acessórios Fitness Halteres Yoga e Pilates Barras e Puxadores Bicicletas Ergométricas Elásticos e Faixas",
+              "data": "2026-12-05T16:50:42+00:00"
+            }
+          ]
+        }
+      }
+    },
+    "modelo_ia": "anthropic:claude-sonnet-5-5",
+    "status_ia": "ok",
+    "nome_loja": "Netshoes",
+    "sinais_resumo": {
+      "titulo": "Loja de Artigos Esportivos Online | Netshoes",
+      "meta_descricao": "Encontre roupas, suplementos, tênis, chuteiras e mais na Netshoes, sua loja de artigos esportivos com preços incríveis. Visite-nos agora e aproveite!",
+      "cnpj": "09339936000116",
+      "meios_pagamento": [
+        "cartao"
+      ],
+      "parcelamento_max": 10,
+      "tem_carrinho": true,
+      "redes_sociais": [
+        "facebook",
+        "instagram",
+        "twitter",
+        "youtube"
+      ],
+      "politicas": {
+        "troca": true,
+        "privacidade": true,
+        "entrega": true
+      },
+      "https": true,
+      "marketplace": true,
+      "lojas_fisicas": true,
+      "afiliados": true,
+      "telefone_endereco": true,
+      "nome_loja": "Netshoes",
+      "segmento": "Artigos esportivos e moda esportiva (calçados, roupas, acessórios, suplementos e fitness)",
+      "categorias": [
+        "Calçados",
+        "Roupas",
+        "Acessórios",
+        "Suplementos",
+        "Acessórios Fitness",
+        "Futebol",
+        "Corrida",
+        "Bicicletas",
+        "Patinetes",
+        "Patins",
+        "Perfumes",
+        "Skate",
+        "Surf",
+        "Vôlei",
+        "Basquete",
+        "Beach Tennis",
+        "Natação"
+      ],
+      "fisico_digital": "fisico",
+      "publico_alvo": "Consumidor final geral (masculino, feminino e infantil), praticantes de esportes e consumidores de moda esportiva",
+      "prazo_entrega": "Expressa a partir de 2 dias úteis; frete grátis em produtos selecionados",
+      "categoria_risco": {
+        "valor": "zona_cinzenta",
+        "id_politica": "suplementos_nutraceuticos",
+        "vende": "sim",
+        "item_isolado": null
+      },
+      "sinais_suspeitos": [
+        "Menção a patinetes no menu; não é possível confirmar se são elétricos (política restrita 'veiculos'). Requer verificação no catálogo.",
+        "Bicicletas listadas no menu; não é possível confirmar se são elétricas (apenas 'Bicicletas Ergométricas' e 'Bicicletas' aparecem)."
+      ],
+      "duvidas_suporte": [
+        {
+          "tema": "Trocas e devoluções",
+          "por_que": "Grande volume de calçados e roupas, com dúvidas de tamanho e troca.",
+          "evidencia": "Atendimento Trocas e devoluções Entregas Minha Conta Meus Pedidos",
+          "url": "https://www.netshoes.com.br/"
+        },
+        {
+          "tipo_placeholder": null,
+          "tema": "Prazo e regras de frete",
+          "por_que": "Frete grátis e entrega expressa dependem de regras e produtos selecionados.",
+          "evidencia": "FRETE GRÁTIS Em produtos selecionados Confira as regras",
+          "url": "https://www.netshoes.com.br/"
+        },
+        {
+          "tema": "Preço e disponibilidade no carrinho",
+          "por_que": "O site informa que o preço do carrinho pode divergir do da tela de pagamento.",
+          "evidencia": "A inclusão no carrinho não garante o preço e/ou a disponibilidade do produto.",
+          "url": "https://www.netshoes.com.br/"
+        },
+        {
+          "tema": "Pagamento com dois cartões e parcelamento",
+          "por_que": "Há opção de dividir a compra em 2 cartões com parcelamento em até 10x.",
+          "evidencia": "Divida suas compras em 2 cartões e pague em até 10x sem juros",
+          "url": "https://www.netshoes.com.br/"
+        }
+      ],
+      "cnpj_dados": {
+        "razao_social": "NS2.COM INTERNET S.A.",
+        "nome_fantasia": "",
+        "situacao": "ATIVA",
+        "porte": "DEMAIS",
+        "abertura": "2007-11-30",
+        "cnae": "Comércio varejista de artigos esportivos",
+        "bate_marca": false,
+        "dominio_no_nome": false
+      },
+      "procon": {
+        "encontrado": false
+      },
+      "reclame_aqui": {
+        "status_coleta": "fonte_indisponivel",
+        "slug": "netshoes",
+        "url": "https://www.reclameaqui.com.br/empresa/netshoes/",
+        "selo_no_site": false,
+        "classificacao": "desconhecido",
+        "nota_geral": null,
+        "taxa_resolvidas_pct": null,
+        "taxa_respondidas_pct": null,
+        "voltaria_negocio_pct": null,
+        "nota_consumidor": null,
+        "total_reclamacoes": null,
+        "motivo": "Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)"
+      },
+      "consumidor_gov": {
+        "encontrado": true,
+        "empresa": "NETSHOES",
+        "segmentos": "Comércio Eletrônico",
+        "periodo": "6 meses",
+        "url": "https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa=OsLoOxM1qpBjkpfRE4KWi1rn3fgUK4MF",
+        "total_reclamacoes": 3242,
+        "taxa_resolvidas_pct": 91.1,
+        "satisfacao_1_5": 3.2,
+        "taxa_respondidas_pct": 98.9,
+        "prazo_medio_dias": 9.1
+      }
+    },
+    "quadrante": "B",
+    "prioridade": 40.29
   },
   {
     "id": "2",
@@ -29571,7 +29745,8 @@
     "quadrante": "B",
     "prioridade": 40.2,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "82",
@@ -30114,7 +30289,8 @@
     "quadrante": "B",
     "prioridade": 31.02,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "31",
@@ -30776,7 +30952,8 @@
     "quadrante": "B",
     "prioridade": 30.72,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "14",
@@ -31349,7 +31526,8 @@
     "quadrante": "C",
     "prioridade": 57.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "20",
@@ -31799,7 +31977,8 @@
     "quadrante": "C",
     "prioridade": 53.1,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "38",
@@ -32401,7 +32580,8 @@
     "quadrante": "C",
     "prioridade": 51.3,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "57",
@@ -32956,7 +33136,8 @@
     "quadrante": "C",
     "prioridade": 51.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "17",
@@ -33520,7 +33701,8 @@
     "quadrante": "C",
     "prioridade": 48.06,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "49",
@@ -34038,7 +34220,8 @@
     "quadrante": "C",
     "prioridade": 44.52,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "67",
@@ -34583,7 +34766,8 @@
     "quadrante": "C",
     "prioridade": 42.34,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "29",
@@ -35070,7 +35254,8 @@
     "quadrante": "C",
     "prioridade": 42.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "30",
@@ -35549,7 +35734,8 @@
     "quadrante": "C",
     "prioridade": 41.87,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "25",
@@ -36128,7 +36314,8 @@
     "quadrante": "C",
     "prioridade": 40.48,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "18",
@@ -36648,7 +36835,8 @@
     "quadrante": "C",
     "prioridade": 39.16,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "37",
@@ -37297,7 +37485,8 @@
     "quadrante": "C",
     "prioridade": 37.96,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "46",
@@ -37856,7 +38045,8 @@
     "quadrante": "C",
     "prioridade": 37.13,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "58",
@@ -38442,7 +38632,8 @@
     "quadrante": "C",
     "prioridade": 36.5,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "35",
@@ -39023,7 +39214,8 @@
     "quadrante": "C",
     "prioridade": 34.84,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "21",
@@ -39559,7 +39751,8 @@
     "quadrante": "C",
     "prioridade": 33.75,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "3",
@@ -40034,7 +40227,8 @@
     "quadrante": "C",
     "prioridade": 28.34,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "55",
@@ -40537,7 +40731,8 @@
     "quadrante": "C",
     "prioridade": 27.72,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "48",
@@ -40877,7 +41072,8 @@
     "quadrante": "C",
     "prioridade": 26.7,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "4",
@@ -41324,7 +41520,8 @@
     "quadrante": "C",
     "prioridade": 24.84,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "7",
@@ -41797,7 +41994,8 @@
     "quadrante": "C",
     "prioridade": 22.68,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "91",
@@ -42190,7 +42388,8 @@
     "quadrante": "D",
     "prioridade": 2.09,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "16",
@@ -42512,7 +42711,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "83",
@@ -42784,7 +42984,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "1",
@@ -42964,7 +43165,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "22",
@@ -43349,7 +43551,8 @@
     "quadrante": "D",
     "prioridade": 3.46,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "6",
@@ -43424,7 +43627,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "19",
@@ -43521,7 +43725,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "26",
@@ -43596,7 +43801,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "27",
@@ -43671,7 +43877,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "41",
@@ -43761,7 +43968,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "43",
@@ -43836,7 +44044,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "50",
@@ -43911,7 +44120,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "52",
@@ -43986,7 +44196,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "59",
@@ -44061,7 +44272,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "63",
@@ -44151,7 +44363,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "69",
@@ -44226,7 +44439,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "77",
@@ -44301,7 +44515,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "84",
@@ -44331,7 +44546,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "85",
@@ -44361,7 +44577,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "86",
@@ -44391,7 +44608,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "87",
@@ -44421,7 +44639,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "88",
@@ -44453,7 +44672,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "89",
@@ -44485,7 +44705,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "90",
@@ -44517,7 +44738,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "92",
@@ -44610,7 +44832,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "93",
@@ -44698,7 +44921,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "94",
@@ -44791,7 +45015,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "95",
@@ -44884,7 +45109,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "96",
@@ -44977,7 +45203,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "97",
@@ -45052,7 +45279,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "98",
@@ -45082,7 +45310,8 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   },
   {
     "id": "99",
@@ -45112,6 +45341,7 @@
     "quadrante": "D",
     "prioridade": 0.0,
     "politica_achados": "",
-    "politica_evidencias": ""
+    "politica_evidencias": "",
+    "politica_cobertura": {}
   }
 ]

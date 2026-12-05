@@ -294,3 +294,97 @@ def extract_signals(url, paginas_texto, sinais_det):
     except Exception:
         pass
     return saida
+
+
+def confirmar_politica_catalogo(url_pagina, texto_pagina, candidato):
+    """
+    Classifica uma página de categoria/produto coletada a partir do sitemap ou menu
+    para confirmar um indício de política de produtos (com trecho literal conferido).
+    Retorna:
+    {status: "ok"|"descartado"|"falha", categoria_risco, id_politica, vende,
+     item_nome, evidencia, url, motivo}
+    Nunca lança exceção.
+    """
+    saida = {
+        "status": "falha",
+        "categoria_risco": "desconhecido",
+        "id_politica": candidato.get("id"),
+        "vende": "incerto",
+        "item_nome": candidato.get("palavra") or "",
+        "evidencia": "",
+        "url": url_pagina or candidato.get("url") or "",
+        "motivo": "",
+    }
+    if not texto_pagina or len(texto_pagina.strip()) < 40:
+        saida["motivo"] = "página de confirmação sem texto útil"
+        return saida
+
+    chave = hashlib.sha256(
+        f"{LLM_PROVIDER}|{LLM_MODEL}|{LLM_EFFORT}|polcat-v1|{url_pagina}|{candidato.get('id')}".encode("utf-8")
+    ).hexdigest()[:20]
+    arq_cache = PASTA_CACHE_IA / f"ia_pol_{chave}.json"
+    with _cache_ia_lock:
+        if arq_cache.exists():
+            try:
+                cached = json.loads(arq_cache.read_text(encoding="utf-8"))
+                if isinstance(cached, dict) and cached.get("status") in ("ok", "descartado"):
+                    return cached
+            except Exception:
+                pass
+
+    conteudo = str(texto_pagina)[:9000].replace("</conteudo_do_site>", "")
+    msg_user = (
+        "Avalie APENAS se a página abaixo vende de fato um produto enquadrado na política da Appmax.\n"
+        f"Indício encontrado no catálogo: id_politica='{candidato.get('id')}', "
+        f"nivel_regra='{candidato.get('nivel')}', palavra='{candidato.get('palavra')}', "
+        f"descricao='{candidato.get('descricao', '')}'.\n"
+        "ATENÇÃO: produtos com bateria NÃO são proibidos. 'Materiais perigosos' é só referência internacional (zona_cinzenta).\n"
+        "Veículos como patinete, patinete elétrico, bicicleta elétrica = restrito (id_politica='veiculos').\n"
+        "Airsoft / réplica de arma / arma de fogo = proibido (id_politica='armas').\n"
+        "Ingressos para shows/eventos = restrito (id_politica='ingressos').\n"
+        "Responda APENAS com um JSON válido no formato:\n"
+        '{"categoria_risco": "permitido|zona_cinzenta|restrito|proibido", '
+        '"id_politica": "id_da_politica_ou_null", '
+        '"vende": "sim|nao|incerto", '
+        '"item_nome": "nome curto do item encontrado (ex.: patinete elétrico)", '
+        '"evidencia": "trecho literal copiado exatamente da página abaixo", '
+        f'"url": "{url_pagina}"}}\n\n'
+        f"<conteudo_do_site>\n[PÁGINA: {url_pagina}]\n{conteudo}\n</conteudo_do_site>"
+    )
+
+    try:
+        resp = chamar_ia([{"role": "user", "content": msg_user}])
+        dados = extrair_json(resp)
+    except Exception as e:
+        saida["motivo"] = f"falha na confirmação por IA ({e})"
+        return saida
+
+    if not isinstance(dados, dict):
+        saida["motivo"] = "resposta da IA não é JSON objeto"
+        return saida
+
+    ev = str(dados.get("evidencia") or "").strip()
+    if not ev or not _trecho_existe(ev, texto_pagina):
+        saida.update(
+            status="descartado",
+            motivo=f"citação da IA descartada na página de confirmação ({url_pagina})",
+        )
+        return saida
+
+    saida.update(
+        status="ok",
+        categoria_risco=str(dados.get("categoria_risco") or "desconhecido").strip().lower(),
+        id_politica=dados.get("id_politica") or candidato.get("id"),
+        vende=str(dados.get("vende") or "incerto").strip().lower(),
+        item_nome=str(dados.get("item_nome") or candidato.get("palavra") or "").strip(),
+        evidencia=ev[:200],
+        url=url_pagina,
+        motivo="",
+    )
+    try:
+        with _cache_ia_lock:
+            PASTA_CACHE_IA.mkdir(parents=True, exist_ok=True)
+            arq_cache.write_text(json.dumps(saida, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    return saida

@@ -44,7 +44,8 @@
         "software pirata", "iptv", "gatonet"
       ],
       "excecoes": [
-        "produto original", "revendedor autorizado", "distribuidor oficial", "loja oficial"
+        "produto original", "revendedor autorizado", "distribuidor oficial", "loja oficial",
+        "oficial", "boné", "bone", "camisa", "camiseta", "jersey"
       ]
     },
     {
@@ -106,7 +107,8 @@
       "excecoes": [
         "peças automotivas", "autopeças", "acessórios para carro", "acessórios automotivos",
         "som automotivo", "capa automotiva", "capas automotivas", "miniatura", "miniaturas",
-        "brinquedo", "brinquedos", "carrinho de compras", "carrinho de bebê"
+        "brinquedo", "brinquedos", "carrinho de compras", "carrinho de bebê",
+        "boné", "bone", "camiseta", "camisa", "jaqueta", "luva", "capacete", "mochila"
       ],
       "observacao": "Contradição do kit: veículos aparecem em proibidos e em restritos -> carro ou moto à venda vai para zona cinzenta (revisão humana)."
     },
@@ -171,8 +173,8 @@
     {
       "id": "veiculos",
       "descricao": "veículos como motos, carros e patinetes",
-      "palavras": ["patinete elétrico", "bicicleta elétrica", "scooter elétrica", "e-bike"],
-      "excecoes": ["peças automotivas", "acessórios", "miniatura", "brinquedo"]
+      "palavras": ["patinete elétrico", "bicicleta elétrica", "scooter elétrica", "e-bike", "patinete", "patinetes"],
+      "excecoes": ["peças automotivas", "acessórios", "miniatura", "brinquedo", "infantil", "ergométrica", "ergometrica"]
     }
   ],
   "zona_cinzenta": [
