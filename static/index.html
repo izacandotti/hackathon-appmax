@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Análise — Raio-X 360</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'cream-ground': '#F6F2EB',
+            'surface': '#FFFDF9',
+            'on-surface': '#141216',
+            'surface-muted': '#ECE5DA',
+            'on-surface-muted': '#141216',
+            'border-subtle': '#F0EAE0',
+            'ink-primary': '#141216',
+            'ink-secondary': '#3B3640',
+            'ink-muted': '#6E6873',
+            'ink-subtle': '#8D8792',
+            'primary': '#141216',
+            'on-primary': '#F6F2EB',
+            'sidebar': '#141216',
+            'on-sidebar': '#FFFDF9',
+            'sidebar-active': '#26222B',
+            'on-sidebar-active': '#FFFDF9',
+            'lilac-accent': '#A98BF0',
+            'lilac-tint': '#F3EEFD',
+            'squad-enterprise': '#D8CCF6',
+            'on-squad-enterprise': '#141216',
+            'squad-growth': '#F4C9DF',
+            'on-squad-growth': '#141216',
+            'squad-digital': '#F4DE9C',
+            'on-squad-digital': '#141216',
+            'squad-longtail': '#C6D9F2',
+            'on-squad-longtail': '#141216',
+            'squad-unanalyzable': '#ECE5DA',
+            'on-squad-unanalyzable': '#141216',
+            'risk-low': '#3E9B67',
+            'risk-review': '#D08A1E',
+            'risk-blocked': '#C8402F',
+            'risk-unknown': '#CFC6B8',
+          },
+          borderRadius: {
+            'sm': '8px',
+            'DEFAULT': '16px',
+            'md': '20px',
+            'lg': '26px',
+            'xl': '28px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '16px',
+            'gutter-lg': '24px',
+            'gutter-xl': '32px',
+            'section': '40px',
+            'page-margin': '24px',
+          },
+          fontFamily: {
+            'display': ['"DM Sans"', 'sans-serif'],
+            'headline': ['"DM Sans"', 'sans-serif'],
+            'title': ['"Inter"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'label': ['"Inter"', 'sans-serif'],
+          },
+          fontSize: {
+            'display-lg': ['52px', { lineHeight: '58px', letterSpacing: '-1.5px', fontWeight: '400' }],
+            'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '400' }],
+            'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '400' }],
+            'headline-md': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '400' }],
+            'headline-sm': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '500' }],
+            'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '500' }],
+            'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+            'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+          },
+          transitionDuration: {
+            'state-change': '150ms',
+          },
+          transitionTimingFunction: {
+            'state-change': 'ease-out',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="bg-cream-ground text-ink-primary font-body antialiased">
+  <a href="#main-content" class="skip-link visually-hidden">Pular para o conteúdo principal</a>
+
+  <!-- Live region centralizado para leitores de tela -->
+  <div id="sr-status" role="status" aria-live="polite" class="visually-hidden"></div>
+  <div id="sr-alert" role="alert" aria-live="assertive" class="visually-hidden"></div>
+
+  <!-- Input de arquivo CSV compartilhado -->
+  <input id="global-csv-file" type="file" accept=".csv,text/csv" class="visually-hidden" aria-label="Escolher arquivo CSV de URLs">
+
+  <div class="min-h-screen bg-cream-ground p-gutter-md lg:p-gutter-lg flex flex-col lg:flex-row gap-gutter-lg">
+
+    <!-- Sidebar fixa preta (floating obsidian) -->
+    <aside class="w-full lg:w-[220px] shrink-0 bg-sidebar text-on-sidebar rounded-xl p-gutter-lg flex flex-col justify-between lg:min-h-[calc(100vh-48px)] lg:sticky lg:top-gutter-lg lg:self-start">
+      <div class="flex flex-col gap-gutter-lg lg:gap-gutter-xl">
+        <div class="flex items-center justify-between gap-gutter-sm px-gutter-xs pt-gutter-xs">
+          <button type="button" id="brand-home-btn" class="flex items-center gap-gutter-sm text-left focus-visible:outline-lilac-accent">
+            <span class="w-2.5 h-2.5 rounded-full bg-lilac-accent shrink-0" aria-hidden="true"></span>
+            <span class="font-headline text-headline-sm text-on-sidebar tracking-tight">raio-x 360</span>
+          </button>
+        </div>
+
+        <nav aria-label="Principal" class="flex flex-col gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-gutter-md text-label-sm text-ink-subtle mb-gutter-xs">Geral</span>
+            <button type="button" data-nav="analise" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
+              <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">adjust</span>
+              <span>Análise</span>
+            </button>
+            <button type="button" data-nav="fila" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
+              <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">reorder</span>
+              <span>Fila</span>
+            </button>
+            <button type="button" data-nav="tabela" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
+              <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">table_rows</span>
+              <span>Tabela</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-gutter-md text-label-sm text-ink-subtle mb-gutter-xs">Ferramentas</span>
+            <button type="button" data-nav="metodo" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
+              <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">diamond</span>
+              <span>Método e fontes</span>
+            </button>
+            <button type="button" data-nav="configuracoes" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
+              <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+              <span>Configurações</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <footer class="px-gutter-xs pt-gutter-lg hidden lg:block">
+        <p class="text-label-sm text-ink-subtle">Appmax</p>
+        <p class="text-label-sm text-ink-subtle">Hackathon TalentIA Lab</p>
+      </footer>
+    </aside>
+
+    <!-- Área principal (muda entre 1 coluna ou 2 colunas com painel direito de 340px no modo Cards) -->
+    <div id="workspace-shell" class="flex-1 min-w-0 grid grid-cols-1 gap-gutter-lg items-start">
+
+      <!-- Coluna central -->
+      <div class="flex flex-col justify-between gap-gutter-lg min-w-0 min-h-[calc(100vh-48px)]">
+        <div class="flex flex-col gap-gutter-lg">
+
+          <!-- Barra de busca e download no topo -->
+          <header class="flex items-center gap-gutter-md">
+            <div class="flex-1 bg-surface rounded-full px-gutter-lg py-gutter-sm flex items-center gap-gutter-sm border border-border-subtle">
+              <span class="material-symbols-outlined text-title-md text-ink-muted" aria-hidden="true">search</span>
+              <label for="global-search" class="visually-hidden">Buscar loja ou URL</label>
+              <input id="global-search" type="search" placeholder="Buscar loja ou URL" class="w-full bg-transparent border-0 p-0 text-body-md text-ink-primary placeholder:text-ink-muted focus:ring-0">
+              <button id="clear-search-btn" type="button" aria-label="Limpar busca" class="hidden text-ink-muted hover:text-ink-primary text-label-md px-1">×</button>
+            </div>
+            <button id="top-download-btn" type="button" aria-label="Baixar relatório CSV" title="Baixar relatório CSV" class="w-10 h-10 rounded-full bg-primary text-on-primary inline-flex items-center justify-center shrink-0 hover:bg-ink-secondary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_downward</span>
+            </button>
+          </header>
+
+          <!-- Toast discreto para feedback de ações -->
+          <div id="toast-banner" class="hidden rounded-full bg-surface border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary inline-flex items-center justify-between gap-gutter-md self-start">
+            <span class="inline-flex items-center gap-gutter-sm">
+              <span id="toast-dot" class="w-2 h-2 rounded-full bg-risk-low shrink-0" aria-hidden="true"></span>
+              <span id="toast-text"></span>
+            </span>
+            <button type="button" id="toast-close" aria-label="Fechar aviso" class="text-ink-muted hover:text-ink-primary px-1">×</button>
+          </div>
+
+          <!-- Conteúdo principal dinâmico -->
+          <main id="main-content" class="flex flex-col gap-gutter-lg">
+
+            <!-- ============================================================ -->
+            <!-- VIEW 1: ENTRADA (Estado vazio ou nova entrada limpa)         -->
+            <!-- ============================================================ -->
+            <section id="view-entrada" class="hidden flex flex-col gap-gutter-lg max-w-4xl pt-gutter-md">
+              <div class="flex flex-col gap-gutter-md">
+                <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary text-balance">
+                  Quais lojas vamos<br>analisar hoje?
+                </h1>
+                <p class="text-body-md text-ink-secondary max-w-prose text-pretty">
+                  Envie a planilha de URLs ou cole endereços avulsos. Cada loja volta com potencial, risco, squad sugerido e produtos Appmax com fit.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch pt-gutter-xs">
+                <!-- Card Lavanda: Enviar CSV -->
+                <div id="entrada-csv-dropzone" class="rounded-lg bg-squad-enterprise text-on-squad-enterprise p-gutter-xl flex flex-col justify-between gap-gutter-lg border-2 border-transparent transition-colors duration-state-change">
+                  <div class="flex flex-col gap-gutter-md">
+                    <div class="w-11 h-11 rounded-full bg-surface text-ink-primary inline-flex items-center justify-center">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_upward</span>
+                    </div>
+                    <div class="flex flex-col gap-gutter-xs">
+                      <h2 class="font-headline text-headline-md text-ink-primary">Enviar CSV</h2>
+                      <p class="text-body-md text-ink-secondary">
+                        Arraste o arquivo com as colunas <strong class="font-semibold text-ink-primary">id</strong> e <strong class="font-semibold text-ink-primary">url_bruta</strong>.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="flex flex-col gap-gutter-sm">
+                    <div id="entrada-csv-loaded" class="hidden rounded-DEFAULT bg-surface/80 px-gutter-md py-gutter-sm flex flex-col gap-gutter-sm">
+                      <div class="flex items-center justify-between text-body-sm">
+                        <span id="entrada-csv-name" class="font-medium text-ink-primary truncate"></span>
+                        <span id="entrada-csv-count" class="text-ink-muted tabular-nums shrink-0"></span>
+                      </div>
+                      <div class="flex items-center justify-between gap-gutter-sm">
+                        <label for="entrada-limit-select" class="text-label-sm text-ink-secondary">Analisar:</label>
+                        <select id="entrada-limit-select" class="rounded-full bg-surface border border-border-subtle px-gutter-md py-1 text-label-sm text-ink-primary focus:ring-primary">
+                          <option value="5">Primeiras 5 URLs</option>
+                          <option value="10">Primeiras 10 URLs</option>
+                          <option value="20" selected>Primeiras 20 URLs</option>
+                          <option value="0">Todas as URLs</option>
+                        </select>
+                      </div>
+                      <button id="entrada-run-csv-btn" type="button" class="w-full inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-sm font-label text-label-lg hover:bg-ink-secondary transition-colors duration-state-change">
+                        Iniciar análise
+                      </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                      <button id="entrada-choose-csv-btn" type="button" class="inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-sm font-label text-label-lg hover:bg-ink-secondary transition-colors duration-state-change">
+                        Escolher arquivo
+                      </button>
+                      <button id="entrada-use-default-btn" type="button" class="hidden inline-flex items-center justify-center rounded-full bg-surface/85 text-ink-primary px-gutter-md py-gutter-sm font-label text-label-md hover:bg-surface transition-colors duration-state-change">
+                        Usar data/URLs.csv
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Card Amarelo: Adicionar URL -->
+                <div class="rounded-lg bg-squad-digital text-on-squad-digital p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+                  <div class="flex flex-col gap-gutter-md">
+                    <div class="w-11 h-11 rounded-full bg-surface text-ink-primary inline-flex items-center justify-center">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                    </div>
+                    <div class="flex flex-col gap-gutter-xs">
+                      <h2 class="font-headline text-headline-md text-ink-primary">Adicionar URL</h2>
+                      <p class="text-body-md text-ink-secondary">
+                        Cole o endereço de uma loja para analisar agora e incluir na fila.
+                      </p>
+                    </div>
+                  </div>
+                  <form id="entrada-url-form" class="flex flex-col gap-gutter-xs" novalidate>
+                    <label for="entrada-url-input" class="visually-hidden">URL da loja</label>
+                    <div class="flex items-center gap-gutter-sm">
+                      <input id="entrada-url-input" type="url" placeholder="https://www.loja.com.br" class="flex-1 rounded-full bg-surface border-0 px-gutter-md py-gutter-sm text-body-md text-ink-primary placeholder:text-ink-muted focus:ring-2 focus:ring-primary">
+                      <button id="entrada-add-url-btn" type="submit" aria-label="Analisar URL" class="w-10 h-10 rounded-full bg-primary text-on-primary inline-flex items-center justify-center shrink-0 hover:bg-ink-secondary transition-colors duration-state-change">
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                      </button>
+                    </div>
+                    <p id="entrada-url-error" class="hidden text-body-sm text-risk-blocked pl-gutter-sm">
+                      Informe um endereço válido (ex.: loja.com.br ou https://loja.com.br).
+                    </p>
+                  </form>
+                </div>
+              </div>
+
+              <!-- Aviso discreto em pílula branca com ponto âmbar -->
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span class="inline-flex items-center gap-gutter-sm rounded-full bg-surface text-ink-secondary px-gutter-md py-gutter-xs font-label text-label-sm">
+                  <span class="w-2 h-2 rounded-full bg-risk-review shrink-0" aria-hidden="true"></span>
+                  <span>O CSV precisa das colunas id e url_bruta.</span>
+                </span>
+              </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- VIEW 2: ANÁLISE (CARDS)                                      -->
+            <!-- ============================================================ -->
+            <section id="view-cards" class="hidden flex flex-col gap-gutter-lg">
+              <div class="flex flex-col gap-gutter-sm">
+                <h1 id="cards-title" class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary">Raio-X de 0 lojas</h1>
+                <p id="cards-subtitle" class="text-body-md text-ink-secondary max-w-prose text-pretty"></p>
+              </div>
+
+              <!-- Filtros + alternância Cards | Tabela -->
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div id="cards-squad-filters" class="flex flex-wrap items-center gap-gutter-sm" role="group" aria-label="Filtrar por squad"></div>
+
+                <div class="inline-flex items-center rounded-full bg-surface-muted p-gutter-xs gap-gutter-xs" role="group" aria-label="Modo de visualização">
+                  <button type="button" data-switch-view="analise" aria-current="page" class="rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-md">
+                    Cards
+                  </button>
+                  <button type="button" data-switch-view="tabela" class="rounded-full text-ink-secondary px-gutter-md py-gutter-xs font-label text-label-md hover:text-ink-primary transition-colors duration-state-change">
+                    Tabela
+                  </button>
+                </div>
+              </div>
+
+              <!-- Grade de 2 colunas com cards pastel -->
+              <div id="cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch"></div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- VIEW 3: TABELA (Largura total, exportável e ordenável)       -->
+            <!-- ============================================================ -->
+            <section id="view-tabela" class="hidden flex flex-col gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h1 id="tabela-title" class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary">Raio-X de 0 lojas</h1>
+                <p class="text-body-md text-ink-secondary">Resumo exportável, uma linha por URL da planilha.</p>
+              </div>
+
+              <!-- Filtros + alternância Cards | Tabela -->
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs">
+                <div id="tabela-squad-filters" class="flex flex-wrap items-center gap-gutter-sm" role="group" aria-label="Filtrar por squad"></div>
+
+                <div class="inline-flex items-center rounded-full bg-surface-muted p-gutter-xs gap-gutter-xs" role="group" aria-label="Modo de visualização">
+                  <button type="button" data-switch-view="analise" class="rounded-full text-ink-secondary px-gutter-md py-gutter-xs font-label text-label-md hover:text-ink-primary transition-colors duration-state-change">
+                    Cards
+                  </button>
+                  <button type="button" data-switch-view="tabela" aria-current="page" class="rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-md">
+                    Tabela
+                  </button>
+                </div>
+              </div>
+
+              <!-- Linha acima da tabela -->
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs">
+                <p id="tabela-count" class="text-body-sm text-ink-muted tabular-nums">0 linhas · ordenadas pela fila</p>
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                  <button id="export-xlsx-btn" type="button" class="inline-flex items-center justify-center rounded-full bg-surface text-ink-primary border border-primary px-gutter-lg py-gutter-xs font-label text-label-md hover:bg-surface-muted transition-colors duration-state-change">
+                    Exportar Excel
+                  </button>
+                  <button id="export-csv-btn" type="button" class="inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-md hover:bg-ink-secondary transition-colors duration-state-change">
+                    Exportar CSV
+                  </button>
+                </div>
+              </div>
+
+              <!-- Tabela em painel branco -->
+              <div class="bg-surface rounded-lg p-gutter-lg">
+                <div tabindex="0" role="region" aria-labelledby="results-table-caption" class="table-scroll-region">
+                  <table id="results-table" class="w-full text-left">
+                    <caption id="results-table-caption" class="visually-hidden">Lista de lojas analisadas pelo Raio-X 360</caption>
+                    <thead>
+                      <tr class="border-b border-border-subtle text-ink-muted font-label text-label-sm font-medium">
+                        <th scope="col" data-type="number" aria-sort="ascending" class="pr-gutter-md">
+                          <button type="button" class="sort-btn" commandfor="results-table" command="--sort" aria-description="Ordenável">
+                            <span>Fila</span><span class="sort-indicator" aria-hidden="true"></span>
+                          </button>
+                        </th>
+                        <th scope="col" data-type="number" class="px-gutter-sm">
+                          <button type="button" class="sort-btn" commandfor="results-table" command="--sort" aria-description="Ordenável">
+                            <span>ID</span><span class="sort-indicator" aria-hidden="true"></span>
+                          </button>
+                        </th>
+                        <th scope="col" data-type="text" class="px-gutter-sm">
+                          <button type="button" class="sort-btn" commandfor="results-table" command="--sort" aria-description="Ordenável">
+                            <span>Loja</span><span class="sort-indicator" aria-hidden="true"></span>
+                          </button>
+                        </th>
+                        <th scope="col" class="py-gutter-sm px-gutter-sm">URL</th>
+                        <th scope="col" data-type="text" class="px-gutter-sm">
+                          <button type="button" class="sort-btn" commandfor="results-table" command="--sort" aria-description="Ordenável">
+                            <span>Squad</span><span class="sort-indicator" aria-hidden="true"></span>
+                          </button>
+                        </th>
+                        <th scope="col" data-type="number" class="px-gutter-sm">
+                          <button type="button" class="sort-btn" commandfor="results-table" command="--sort" aria-description="Ordenável">
+                            <span>Potencial</span><span class="sort-indicator" aria-hidden="true"></span>
+                          </button>
+                        </th>
+                        <th scope="col" data-type="number" class="px-gutter-sm">
+                          <button type="button" class="sort-btn" commandfor="results-table" command="--sort" aria-description="Ordenável">
+                            <span>Risco</span><span class="sort-indicator" aria-hidden="true"></span>
+                          </button>
+                        </th>
+                        <th scope="col" class="py-gutter-sm px-gutter-sm">Produtos com fit</th>
+                        <th scope="col" class="py-gutter-sm pl-gutter-md">Observação</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tabela-tbody" class="divide-y divide-border-subtle text-body-sm"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- VIEW 4: FILA DE PROSPECÇÃO + DETALHE CONECTADO               -->
+            <!-- ============================================================ -->
+            <section id="view-fila" class="hidden flex flex-col gap-gutter-lg">
+              <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary">Fila de prospecção</h1>
+                  <p class="text-body-md text-ink-secondary">Selecione uma loja para ver a análise completa e conferir as fontes.</p>
+                </div>
+                <div id="fila-squad-filters" class="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Filtrar fila por squad"></div>
+              </div>
+
+              <!-- Lista à esquerda (330px) + painel conectado à direita -->
+              <div class="grid grid-cols-1 lg:grid-cols-[330px_1fr] items-start gap-y-gutter-md lg:gap-x-0">
+                <ul id="fila-list" class="queue-scroll flex flex-col gap-gutter-sm lg:pr-gutter-md" role="listbox" aria-label="Lojas na fila"></ul>
+
+                <section id="fila-detail" class="rounded-lg bg-squad-unanalyzable text-on-squad-unanalyzable p-gutter-xl flex flex-col gap-gutter-lg min-h-[420px]">
+                  <!-- Preenchido dinamicamente -->
+                </section>
+              </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- VIEW 5: MÉTODO E FONTES                                      -->
+            <!-- ============================================================ -->
+            <section id="view-metodo" class="hidden flex flex-col gap-gutter-lg max-w-5xl">
+              <div class="flex flex-col gap-gutter-xs">
+                <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary">Método e fontes</h1>
+                <p class="text-body-md text-ink-secondary">Pipeline híbrido: a IA extrai sinais com citação conferida e regras determinísticas calculam notas, risco, squad e fila.</p>
+              </div>
+
+              <div class="inline-flex items-center rounded-full bg-surface-muted p-gutter-xs gap-gutter-xs self-start" role="tablist" aria-label="Documentação do método">
+                <button type="button" role="tab" data-doc-tab="metodo" aria-selected="true" class="doc-tab-btn rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-md">Método</button>
+                <button type="button" role="tab" data-doc-tab="fontes" aria-selected="false" class="doc-tab-btn rounded-full text-ink-secondary px-gutter-md py-gutter-xs font-label text-label-md hover:text-ink-primary">Fontes de dados</button>
+                <button type="button" role="tab" data-doc-tab="regras" aria-selected="false" class="doc-tab-btn rounded-full text-ink-secondary px-gutter-md py-gutter-xs font-label text-label-md hover:text-ink-primary">Regras e pesos</button>
+              </div>
+
+              <div id="doc-content-panel" class="bg-surface rounded-lg p-gutter-xl doc-prose overflow-x-auto">
+                <p class="text-ink-muted">Carregando documentação…</p>
+              </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- VIEW 6: CONFIGURAÇÕES                                        -->
+            <!-- ============================================================ -->
+            <section id="view-configuracoes" class="hidden flex flex-col gap-gutter-lg max-w-4xl">
+              <div class="flex flex-col gap-gutter-xs">
+                <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary">Configurações</h1>
+                <p class="text-body-md text-ink-secondary">Controle o motor de análise, fontes externas e gerenciamento do lote atual.</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+                <!-- Motor de análise -->
+                <div class="bg-surface rounded-lg p-gutter-xl flex flex-col gap-gutter-lg">
+                  <div class="flex items-baseline justify-between">
+                    <h2 class="font-headline text-headline-sm text-ink-primary">Motor de análise</h2>
+                    <span id="cfg-api-badge" class="inline-flex items-center gap-gutter-xs rounded-full bg-surface-muted px-gutter-sm py-gutter-xs text-label-sm"></span>
+                  </div>
+
+                  <div class="flex flex-col gap-gutter-md">
+                    <label class="flex items-start justify-between gap-gutter-md cursor-pointer">
+                      <div>
+                        <span class="block text-label-lg text-ink-primary">Usar IA na extração</span>
+                        <span id="cfg-model-desc" class="block text-body-sm text-ink-muted">Extrai segmento, preços, risco e citações literais</span>
+                      </div>
+                      <input id="cfg-usar-ia" type="checkbox" checked class="mt-1 h-5 w-5 rounded border-ink-subtle text-primary focus:ring-primary">
+                    </label>
+
+                    <label class="flex items-start justify-between gap-gutter-md cursor-pointer pt-gutter-sm border-t border-border-subtle">
+                      <div>
+                        <span class="block text-label-lg text-ink-primary">Consultar fontes externas</span>
+                        <span class="block text-body-sm text-ink-muted">BrasilAPI CNPJ, RDAP / Wayback Machine e Procon-SP</span>
+                      </div>
+                      <input id="cfg-usar-externas" type="checkbox" checked class="mt-1 h-5 w-5 rounded border-ink-subtle text-primary focus:ring-primary">
+                    </label>
+                  </div>
+
+                  <dl class="grid grid-cols-[120px_1fr] gap-y-gutter-xs text-body-sm pt-gutter-sm border-t border-border-subtle">
+                    <dt class="text-ink-muted">Provedor</dt>
+                    <dd id="cfg-provider" class="text-ink-primary font-medium">—</dd>
+                    <dt class="text-ink-muted">Modelo</dt>
+                    <dd id="cfg-model" class="text-ink-primary font-medium">—</dd>
+                    <dt class="text-ink-muted">Esforço</dt>
+                    <dd id="cfg-effort" class="text-ink-primary font-medium">—</dd>
+                    <dt class="text-ink-muted">Prompt</dt>
+                    <dd id="cfg-prompt" class="text-ink-primary tabular-nums">—</dd>
+                  </dl>
+                </div>
+
+                <!-- Dados e lote -->
+                <div class="bg-surface rounded-lg p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+                  <div class="flex flex-col gap-gutter-md">
+                    <h2 class="font-headline text-headline-sm text-ink-primary">Dados e exportação</h2>
+                    <p id="cfg-default-csv-info" class="text-body-sm text-ink-secondary">Verificando planilha padrão do projeto…</p>
+                    <div class="flex flex-wrap gap-gutter-sm">
+                      <button id="cfg-load-default-btn" type="button" class="rounded-full bg-surface-muted text-ink-primary px-gutter-md py-gutter-xs font-label text-label-md hover:bg-squad-enterprise transition-colors duration-state-change">
+                        Carregar data/URLs.csv
+                      </button>
+                      <button id="cfg-go-entrada-btn" type="button" class="rounded-full bg-surface-muted text-ink-primary px-gutter-md py-gutter-xs font-label text-label-md hover:bg-squad-digital transition-colors duration-state-change">
+                        Abrir tela de Entrada
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-border-subtle">
+                    <p class="text-label-sm text-ink-muted">Exportar lote completo</p>
+                    <div class="flex flex-wrap gap-gutter-sm">
+                      <button id="cfg-export-csv" type="button" class="rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-md hover:bg-ink-secondary">CSV</button>
+                      <button id="cfg-export-xlsx" type="button" class="rounded-full bg-surface border border-primary text-ink-primary px-gutter-md py-gutter-xs font-label text-label-md hover:bg-surface-muted">Excel (.xlsx)</button>
+                      <button id="cfg-export-json" type="button" class="rounded-full bg-surface border border-border-subtle text-ink-primary px-gutter-md py-gutter-xs font-label text-label-md hover:bg-surface-muted">JSON completo</button>
+                    </div>
+                  </div>
+
+                  <div class="pt-gutter-md border-t border-border-subtle flex items-center justify-between gap-gutter-sm">
+                    <span class="text-body-sm text-ink-muted">Zerar análises salvas</span>
+                    <button id="cfg-clear-btn" type="button" class="rounded-full bg-surface border border-risk-blocked/40 text-risk-blocked px-gutter-md py-gutter-xs font-label text-label-md hover:bg-risk-blocked hover:text-surface transition-colors duration-state-change">
+                      Limpar lote
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+          </main>
+        </div>
+
+        <footer class="pt-gutter-xs flex flex-wrap items-center justify-between gap-gutter-sm">
+          <p id="footer-note" class="text-label-sm text-ink-muted">Raio-X 360 · Appmax · Sinais públicos e IA com citação conferida.</p>
+          <p id="footer-saved-path" class="text-label-sm text-ink-subtle hidden md:block">Persistido em results/analises_completas.json e results/analises.csv</p>
+        </footer>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- COLUNA DIREITA (~340px) — ativa na visão Análise (Cards)           -->
+      <!-- ================================================================== -->
+      <aside id="right-panel" class="hidden w-full xl:w-[340px] flex flex-col gap-gutter-md shrink-0">
+
+        <!-- Painel: Nova análise -->
+        <section class="bg-surface rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <h2 class="font-headline text-headline-sm text-ink-primary">Nova análise</h2>
+            <span class="text-label-sm text-ink-muted">CSV ou URL</span>
+          </div>
+
+          <!-- Dropzone CSV lilás -->
+          <div id="sidebar-csv-dropzone" role="button" tabindex="0" aria-label="Arrastar ou escolher arquivo CSV de URLs" class="rounded-DEFAULT bg-lilac-tint border border-dashed border-lilac-accent p-gutter-md flex items-center gap-gutter-md cursor-pointer hover:bg-squad-enterprise/40 transition-colors duration-state-change">
+            <span class="w-9 h-9 rounded-full bg-squad-enterprise text-on-squad-enterprise inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_upward</span>
+            </span>
+            <div class="min-w-0">
+              <p class="text-label-md text-ink-primary">Arraste o CSV de URLs</p>
+              <p class="text-label-sm text-ink-muted">colunas id, url_bruta</p>
+            </div>
+          </div>
+
+          <!-- Arquivo CSV carregado na fila -->
+          <div id="queue-csv-info" class="hidden flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm text-body-sm">
+              <span id="queue-csv-name" class="text-ink-primary truncate font-medium"></span>
+              <div class="flex items-center gap-gutter-xs shrink-0">
+                <span id="queue-csv-count" class="text-ink-muted tabular-nums"></span>
+                <button id="queue-csv-clear" type="button" aria-label="Remover CSV da fila" class="text-ink-muted hover:text-ink-primary px-1">×</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm text-label-sm text-ink-muted">
+              <label for="sidebar-limit-select">Limite do CSV:</label>
+              <select id="sidebar-limit-select" class="rounded-full bg-surface-muted border-0 px-gutter-sm py-0.5 text-label-sm text-ink-primary focus:ring-1 focus:ring-primary">
+                <option value="5">5 URLs</option>
+                <option value="10">10 URLs</option>
+                <option value="20" selected>20 URLs</option>
+                <option value="0">Todas</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Atalho para carregar o CSV padrão do projeto quando nenhum CSV está selecionado -->
+          <div id="queue-default-shortcut" class="hidden flex items-center justify-between text-body-sm">
+            <button id="sidebar-load-default-btn" type="button" class="text-ink-secondary underline underline-offset-4 hover:text-ink-primary text-left">
+              Usar data/URLs.csv
+            </button>
+            <span id="sidebar-default-count" class="text-ink-muted tabular-nums"></span>
+          </div>
+
+          <!-- Colar uma URL avulsa -->
+          <form id="sidebar-url-form" class="flex items-center gap-gutter-sm" novalidate>
+            <label for="sidebar-url-input" class="visually-hidden">Colar uma URL</label>
+            <input id="sidebar-url-input" type="url" placeholder="Colar uma URL" class="flex-1 rounded-full bg-surface-muted border-0 px-gutter-md py-gutter-xs text-body-sm text-ink-primary placeholder:text-ink-secondary focus:ring-2 focus:ring-primary">
+            <button type="submit" aria-label="Adicionar URL à fila" class="w-9 h-9 rounded-full bg-primary text-on-primary inline-flex items-center justify-center shrink-0 hover:bg-ink-secondary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+            </button>
+          </form>
+
+          <!-- Chips de URLs pendentes -->
+          <div id="pending-chips" class="hidden flex flex-wrap items-center gap-gutter-xs"></div>
+
+          <!-- Botão principal Analisar / Cancelar -->
+          <button id="run-queue-btn" type="button" class="w-full rounded-full bg-primary text-on-primary py-gutter-sm px-gutter-lg font-label text-label-lg hover:bg-ink-secondary disabled:opacity-45 disabled:cursor-not-allowed transition-colors duration-state-change">
+            Analisar URLs
+          </button>
+        </section>
+
+        <!-- Painel: Resumo -->
+        <section class="bg-surface rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <h2 class="font-headline text-headline-sm text-ink-primary">Resumo</h2>
+            <span id="summary-total-label" class="text-label-sm text-ink-muted tabular-nums">0 lojas</span>
+          </div>
+
+          <!-- Barra horizontal empilhada -->
+          <div id="summary-bar" class="flex items-center gap-gutter-xs h-2.5 w-full" role="img" aria-label="Distribuição do lote"></div>
+
+          <ul class="divide-y divide-border-subtle text-body-sm">
+            <li class="py-gutter-sm flex items-center justify-between">
+              <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
+                <span class="w-2 h-2 rounded-full bg-risk-low" aria-hidden="true"></span>
+                <span>Prontas para prospecção</span>
+              </span>
+              <span id="summary-prontas" class="font-semibold tabular-nums text-ink-primary">0</span>
+            </li>
+            <li class="py-gutter-sm flex items-center justify-between">
+              <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
+                <span class="w-2 h-2 rounded-full bg-risk-review" aria-hidden="true"></span>
+                <span>Revisão humana</span>
+              </span>
+              <span id="summary-revisao" class="font-semibold tabular-nums text-ink-primary">0</span>
+            </li>
+            <li class="py-gutter-sm flex items-center justify-between">
+              <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
+                <span class="w-2 h-2 rounded-full bg-risk-blocked" aria-hidden="true"></span>
+                <span>Bloqueadas</span>
+              </span>
+              <span id="summary-bloqueadas" class="font-semibold tabular-nums text-ink-primary">0</span>
+            </li>
+            <li class="pt-gutter-sm flex items-center justify-between">
+              <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
+                <span class="w-2 h-2 rounded-full bg-risk-unknown" aria-hidden="true"></span>
+                <span>Não analisáveis</span>
+              </span>
+              <span id="summary-nao-analisaveis" class="font-semibold tabular-nums text-ink-primary">0</span>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Painel: Progresso -->
+        <section class="bg-surface rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span id="progress-label" class="text-label-sm text-ink-secondary inline-flex items-center gap-gutter-xs truncate">Última análise concluída</span>
+            <span id="progress-count" class="text-label-sm text-ink-muted tabular-nums shrink-0">0 de 0</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-surface-muted overflow-hidden" role="progressbar" id="progress-bar-wrap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-label="Progresso da análise">
+            <div id="progress-bar-fill" class="h-full bg-primary rounded-full transition-all duration-state-change" style="width: 100%"></div>
+          </div>
+          <div id="progress-current-row" class="hidden flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+            <span id="progress-current-url" class="text-label-sm text-ink-muted truncate"></span>
+            <button id="cancel-job-btn" type="button" class="text-label-sm text-risk-blocked hover:underline shrink-0">Cancelar</button>
+          </div>
+        </section>
+
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- Modal nativo para JSON completo da loja -->
+  <dialog id="json-dialog" class="editorial-dialog" closedby="any" aria-labelledby="json-dialog-title">
+    <div class="p-gutter-lg border-b border-border-subtle flex items-center justify-between gap-gutter-md bg-surface">
+      <h2 id="json-dialog-title" class="font-headline text-headline-sm text-ink-primary">JSON completo da análise</h2>
+      <div class="flex items-center gap-gutter-sm">
+        <button id="copy-json-btn" type="button" class="rounded-full bg-surface-muted text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-squad-enterprise">Copiar JSON</button>
+        <button id="close-json-btn" type="button" aria-label="Fechar" class="w-8 h-8 rounded-full bg-surface-muted text-ink-primary inline-flex items-center justify-center hover:bg-primary hover:text-on-primary">×</button>
+      </div>
+    </div>
+    <pre id="json-dialog-code" class="p-gutter-lg overflow-auto max-h-[68vh] text-body-sm bg-cream-ground text-ink-primary font-mono"></pre>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

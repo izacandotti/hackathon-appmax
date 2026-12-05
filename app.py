@@ -1,140 +1,930 @@
 """
-app.py — tela Streamlit do Raio-X 360.
+app.py — servidor web do Raio-X 360 (Starlette + Uvicorn) com interface Stitch.
 
-Rodar:  streamlit run app.py
-Aba "Analisar": uma URL -> raio-x completo.
-Aba "Lote": mostra results/analises.csv (gerado pelo batch.py) com filtros.
+Rodar:
+    .venv/bin/python app.py
+ou:
+    .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8501
+
+Integra todo o backend (pipeline.py, scraper.py, analyzer.py, scoring.py, contract.py):
+- Entrada por CSV (upload drag-and-drop ou data/URLs.csv do projeto) e URLs avulsas
+- Processamento em lote com deduplicação por domínio, progresso ao vivo via SSE e salvamento a cada URL
+- Coleta manual assistida (analyze_manual_text) para sites bloqueados (HTTP 403/WAF) ou fora do ar
+- Exportação em CSV (contrato CAMPOS), Excel (.xlsx) e JSON completo
+- Consulta de método, fontes e configurações do motor de análise
 """
 
+from __future__ import annotations
+
+import asyncio
 import json
+import os
+import queue
+import threading
+import uuid
+import zipfile
+from datetime import datetime, timezone
+from io import BytesIO, StringIO
 from pathlib import Path
+from typing import Any
+from xml.sax.saxutils import escape as xml_escape
 
 import pandas as pd
-import streamlit as st
+import uvicorn
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
 
-# Troque para False para usar o exemplo fixo do contract.py (útil se o pipeline quebrar na demo).
-USAR_PIPELINE_REAL = True
+import analyzer
+import scoring
+import scraper
+from contract import CAMPOS, STATUS_DUPLICADO, STATUS_OK, resultado_erro
+from pipeline import analyze_manual_text, analyze_url
 
-if USAR_PIPELINE_REAL:
-    from pipeline import analyze_url
-else:
-    from contract import analyze_url_stub as analyze_url
-
-ARQUIVO_LOTE = Path(__file__).parent / "results" / "analises.csv"
-
-st.set_page_config(page_title="Raio-X 360", layout="wide")
-st.title("Raio-X 360")
-st.caption("Uma URL entra, um raio-x sai. Toda nota e todo alerta têm fonte e trecho; o que não foi encontrado aparece como 'desconhecido'.")
-
-aba_analisar, aba_lote = st.tabs(["Analisar", "Lote"])
-
-
-def link(url):
-    return f"[{url}]({url})" if str(url).startswith("http") else str(url)
-
-
-def mostrar_resultado(r):
-    status = r.get("status")
-    if status == "ok":
-        st.success(f"Status: ok — {r.get('url_normalizada')}")
-    else:
-        st.error(f"Status: {status} — {r.get('motivo_erro')}")
-
-    if status == "ok":
-        st.markdown(f"**Loja:** {r.get('nome_loja', 'desconhecido')}  |  **Segmento:** {r.get('segmento')}")
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Potencial (0-100)", r.get("potencial"))
-        c2.metric("Risco (0-100)", r.get("risco"))
-        c3.metric("Confiança", f"{r.get('confianca')} ({float(r.get('cobertura') or 0):.0%} cobertura)")
-        nivel = r.get("nivel_risco")
-        c4.metric("Nível de risco", {"ok": "ok", "revisao_humana": "revisão humana", "bloqueado": "BLOQUEADO"}.get(nivel, nivel))
-
-        st.subheader(f"Squad: {r.get('squad')}")
-        st.write(r.get("justificativa_squad"))
-
-        st.subheader("Produtos Appmax por fit")
-        produtos = r.get("produtos_ordenados") or []
-        if produtos:
-            st.dataframe(pd.DataFrame([{"produto": p["produto"], "pontos": p["pontos"],
-                                        "sinais (com trecho)": " | ".join(p["sinais"]),
-                                        "limitação": p.get("limitacao", "")} for p in produtos]),
-                         width="stretch", hide_index=True)
-        else:
-            st.write("Nenhum produto com sinal de fit observado.")
-
-        st.subheader("Pontos de atenção de suporte")
-        for p in r.get("pontos_suporte") or []:
-            rotulo = "FATO" if p["tipo"] == "fato" else "HIPÓTESE"
-            st.markdown(f"- **[{rotulo}]** {p['ponto']}  \n  <small>{p['evidencia']}</small>", unsafe_allow_html=False)
-
-        criterios = r.get("criterios")
-        if criterios:
-            with st.expander("Notas por critério (nível 0-5, motivo e evidência)"):
-                linhas = []
-                for bloco, itens in criterios.items():
-                    for nome, c in itens.items():
-                        linhas.append({"bloco": bloco, "critério": nome,
-                                       "nível": "desconhecido" if c["nivel"] is None else str(c["nivel"]),
-                                       "motivo": c["motivo"],
-                                       "evidência": (c["evidencias"][0]["trecho"] if c["evidencias"] else "")})
-                st.dataframe(pd.DataFrame(linhas), width="stretch", hide_index=True)
-
-    st.subheader("Alertas")
-    alertas = r.get("alertas") or []
-    if alertas:
-        for a in alertas:
-            st.warning(f"{a['alerta']}  \nFonte: {a.get('fonte')} — {link(a.get('url', ''))}  \nTrecho: \"{a.get('trecho', '')}\"")
-    else:
-        st.write("Nenhum alerta.")
-
-    if r.get("reputacao") not in (None, "desconhecido"):
-        st.subheader("Reputação")
-        st.json(r["reputacao"])
-
-    with st.expander(f"Evidências ({len(r.get('evidencias') or [])})"):
-        for e in r.get("evidencias") or []:
-            st.markdown(f"- **{e['fonte']}** — {link(e['url'])} — \"{e['trecho']}\" <small>({e.get('data', '')})</small>", unsafe_allow_html=True)
-
-    st.subheader("Limitações")
-    for l in r.get("limitacoes") or []:
-        st.markdown(f"- {l}")
-
-    with st.expander("JSON completo"):
-        st.code(json.dumps(r, ensure_ascii=False, indent=2, default=str), language="json")
+PASTA_BASE = Path(__file__).parent
+PASTA_STATIC = PASTA_BASE / "static"
+PASTA_RESULTS = PASTA_BASE / "results"
+PASTA_DOCS = PASTA_BASE / "docs"
+PASTA_CONFIG = PASTA_BASE / "config"
+ARQUIVO_LOTE_CSV = PASTA_RESULTS / "analises.csv"
+ARQUIVO_LOTE_JSON = PASTA_RESULTS / "analises_completas.json"
 
 
-with aba_analisar:
-    url = st.text_input("URL da loja", placeholder="https://www.loja.com.br")
-    col1, col2 = st.columns(2)
-    usar_ia = col1.checkbox("Usar IA (se houver chave no .env)", value=True)
-    usar_ext = col2.checkbox("Consultar fontes externas", value=True)
-    if st.button("Analisar", type="primary") and url.strip():
-        with st.spinner("Coletando e analisando..."):
-            if USAR_PIPELINE_REAL:
-                resultado = analyze_url(url.strip(), id_linha="demo", usar_ia=usar_ia, usar_externas=usar_ext)
+def _encontrar_csv_padrao() -> Path | None:
+    """Encontra data/urls.csv ou data/URLs.csv (case-insensitive)."""
+    pasta_data = PASTA_BASE / "data"
+    if not pasta_data.exists():
+        return None
+    for nome in ("urls.csv", "URLs.csv"):
+        cand = pasta_data / nome
+        if cand.exists():
+            return cand
+    for arq in sorted(pasta_data.glob("*.csv")):
+        return arq
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Utilitários de CSV, persistência e resumo
+# ---------------------------------------------------------------------------
+
+def ler_csv_urls(conteudo_bytes: bytes) -> list[dict[str, str]]:
+    """
+    Lê CSV (vírgula ou ponto e vírgula) e retorna lista de dicts {id, url_bruta}.
+    Aceita colunas 'url_bruta', 'url', 'site', 'link', 'url_original' ou a primeira coluna não-id.
+    """
+    texto = conteudo_bytes.decode("utf-8-sig", errors="replace").strip()
+    if not texto:
+        return []
+    df = pd.read_csv(StringIO(texto), sep=None, engine="python", dtype=str).fillna("")
+    df.columns = [c.strip() for c in df.columns]
+    cols_lower = {c.lower(): c for c in df.columns}
+
+    col_url = next(
+        (cols_lower[k] for k in ("url_bruta", "url", "site", "link", "url_original") if k in cols_lower),
+        None,
+    )
+    col_id = cols_lower.get("id")
+
+    if col_url is None:
+        candidatas = [c for c in df.columns if c != col_id]
+        if not candidatas:
+            return []
+        col_url = candidatas[0]
+
+    linhas: list[dict[str, str]] = []
+    for idx, row in df.iterrows():
+        url = str(row[col_url]).strip()
+        id_linha = str(row[col_id]).strip() if col_id and str(row[col_id]).strip() else str(idx + 1)
+        linhas.append({"id": id_linha, "url_bruta": url})
+    return linhas
+
+
+def _serializar_para_csv(resultados: list[dict[str, Any]]) -> pd.DataFrame:
+    """Converte resultados para DataFrame no formato exato de contract.CAMPOS."""
+    linhas = []
+    for r in resultados:
+        linha = {}
+        for campo in CAMPOS:
+            val = r.get(campo, "")
+            if isinstance(val, (list, dict)):
+                linha[campo] = json.dumps(val, ensure_ascii=False)
+            elif val is None:
+                linha[campo] = ""
             else:
-                resultado = analyze_url(url.strip(), id_linha="demo")
-        mostrar_resultado(resultado)
+                linha[campo] = val
+        linhas.append(linha)
+    return pd.DataFrame(linhas, columns=CAMPOS)
 
 
-with aba_lote:
-    if not ARQUIVO_LOTE.exists():
-        st.info("Ainda não há results/analises.csv. Rode `python batch.py` para gerar a fila.")
-    else:
-        df = pd.read_csv(ARQUIVO_LOTE, dtype=str).fillna("")
-        df["_pos"] = pd.to_numeric(df["posicao_fila"], errors="coerce")
-        df = df.sort_values("_pos")
-        f1, f2, f3 = st.columns(3)
-        squads = f1.multiselect("Squad", sorted(x for x in df["squad"].unique() if x))
-        niveis = f2.multiselect("Nível de risco", sorted(x for x in df["nivel_risco"].unique() if x))
-        status = f3.multiselect("Status", sorted(x for x in df["status"].unique() if x))
-        if squads:
-            df = df[df["squad"].isin(squads)]
-        if niveis:
-            df = df[df["nivel_risco"].isin(niveis)]
-        if status:
-            df = df[df["status"].isin(status)]
-        st.write(f"{len(df)} linhas")
-        colunas = ["posicao_fila", "id", "url_original", "status", "segmento", "potencial", "risco",
-                   "confianca", "nivel_risco", "squad", "produtos_ordenados", "motivo_erro"]
-        st.dataframe(df[[c for c in colunas if c in df.columns]], width="stretch", hide_index=True)
+def _squad_bucket(r: dict[str, Any]) -> str:
+    if r.get("status") != STATUS_OK:
+        return "Não analisável"
+    sq = str(r.get("squad") or "").strip()
+    low = sq.lower()
+    if "enterprise" in low:
+        return "Enterprise"
+    if "growth" in low:
+        return "Growth"
+    if "digital" in low:
+        return "Digital"
+    if "long tail" in low or "longtail" in low:
+        return "Long tail"
+    return "Não analisável"
+
+
+def _url_clicavel(r: dict[str, Any]) -> str:
+    norm = str(r.get("url_normalizada") or "").strip()
+    if norm.startswith(("http://", "https://")):
+        return norm
+    orig = str(r.get("url_original") or "").strip()
+    if orig.startswith(("http://", "https://")):
+        return orig
+    if orig and "." in orig and " " not in orig and not orig.startswith("@") and "@" not in orig:
+        return "https://" + orig
+    return ""
+
+
+def _resumo_resultados(resultados: list[dict[str, Any]]) -> dict[str, Any]:
+    total = len(resultados)
+    prontas = sum(1 for r in resultados if r.get("status") == STATUS_OK and r.get("nivel_risco") == "ok")
+    revisao = sum(1 for r in resultados if r.get("status") == STATUS_OK and r.get("nivel_risco") == "revisao_humana")
+    bloqueadas = sum(1 for r in resultados if r.get("status") == STATUS_OK and r.get("nivel_risco") == "bloqueado")
+    nao_analisaveis = sum(1 for r in resultados if r.get("status") != STATUS_OK)
+
+    by_squad = {
+        "Enterprise": 0,
+        "Growth": 0,
+        "Digital": 0,
+        "Long tail": 0,
+        "Não analisável": 0,
+    }
+    for r in resultados:
+        b = _squad_bucket(r)
+        by_squad[b] = by_squad.get(b, 0) + 1
+
+    return {
+        "total": total,
+        "prontas": prontas,
+        "revisao_humana": revisao,
+        "bloqueadas": bloqueadas,
+        "nao_analisaveis": nao_analisaveis,
+        "by_squad": by_squad,
+    }
+
+
+def _col_letter(idx: int) -> str:
+    """Converte índice 0-based para letra de coluna Excel (A, B, ..., AA)."""
+    out = ""
+    n = idx + 1
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        out = chr(65 + rem) + out
+    return out
+
+
+def _sheet_xml(headers: list[str], rows: list[list[Any]]) -> str:
+    """Gera XML de uma planilha XLSX válida usando inlineStr e números."""
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+        "<sheetData>",
+    ]
+
+    def _row_xml(row_num: int, vals: list[Any], style: int | None = None) -> str:
+        cells = []
+        s_attr = f' s="{style}"' if style is not None else ""
+        for col_idx, val in enumerate(vals):
+            ref = f"{_col_letter(col_idx)}{row_num}"
+            if val is None or val == "":
+                continue
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                cells.append(f'<c r="{ref}"{s_attr}><v>{val}</v></c>')
+            else:
+                txt = xml_escape(str(val))
+                cells.append(f'<c r="{ref}" t="inlineStr"{s_attr}><is><t>{txt}</t></is></c>')
+        return f'<row r="{row_num}">{"".join(cells)}</row>'
+
+    lines.append(_row_xml(1, headers, style=1))
+    for i, row in enumerate(rows, start=2):
+        lines.append(_row_xml(i, row))
+
+    lines.append("</sheetData></worksheet>")
+    return "".join(lines)
+
+
+def gerar_xlsx_bytes(resultados: list[dict[str, Any]]) -> bytes:
+    """Gera arquivo Excel (.xlsx) válido em memória sem dependências externas."""
+    resumo_headers = [
+        "Fila", "ID", "Loja", "URL", "Status", "Quadrante", "Squad",
+        "Potencial", "Risco", "Nível de risco", "Confiança", "Cobertura (%)",
+        "Segmento", "Produtos com fit", "Observação",
+    ]
+    resumo_rows = []
+    for r in resultados:
+        ok = r.get("status") == STATUS_OK
+        loja = r.get("nome_loja")
+        if not loja or loja == "desconhecido":
+            loja = r.get("dominio") or "—"
+        prods = " · ".join(p.get("produto", "") for p in (r.get("produtos_ordenados") or [])[:4]) if ok else "—"
+        cob = round(float(r.get("cobertura") or 0) * 100) if ok else ""
+        obs = r.get("motivo_erro") or ("Revisão humana" if r.get("nivel_risco") == "revisao_humana" else ("Bloqueado pela política" if r.get("nivel_risco") == "bloqueado" else ""))
+        resumo_rows.append([
+            r.get("posicao_fila") if r.get("posicao_fila") is not None else "",
+            r.get("id", ""),
+            loja if ok else "—",
+            _url_clicavel(r) or r.get("url_original", ""),
+            r.get("status", ""),
+            r.get("quadrante", "") if ok else "",
+            r.get("squad", "") if ok else "Não analisável",
+            r.get("potencial") if ok and isinstance(r.get("potencial"), (int, float)) else "",
+            r.get("risco") if ok and isinstance(r.get("risco"), (int, float)) else "",
+            r.get("nivel_risco", "") if ok else "",
+            r.get("confianca", "") if ok else "",
+            cob,
+            r.get("segmento", "") if ok else "",
+            prods,
+            obs,
+        ])
+
+    df_contrato = _serializar_para_csv(resultados)
+    contrato_rows = df_contrato.values.tolist()
+
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            "</Types>",
+        )
+        zf.writestr(
+            "_rels/.rels",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr(
+            "xl/workbook.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            "<sheets>"
+            '<sheet name="Resumo Raio-X 360" sheetId="1" r:id="rId1"/>'
+            '<sheet name="Contrato Completo" sheetId="2" r:id="rId2"/>'
+            "</sheets></workbook>",
+        )
+        zf.writestr(
+            "xl/_rels/workbook.xml.rels",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+            '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr(
+            "xl/styles.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<fonts count="2"><font><sz val="11"/><name val="Inter"/></font><font><b/><sz val="11"/><name val="Inter"/></font></fonts>'
+            '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+            '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+            '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+            "</styleSheet>",
+        )
+        zf.writestr("xl/worksheets/sheet1.xml", _sheet_xml(resumo_headers, resumo_rows))
+        zf.writestr("xl/worksheets/sheet2.xml", _sheet_xml(CAMPOS, contrato_rows))
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Gerenciador de estado e jobs em background (thread-safe)
+# ---------------------------------------------------------------------------
+
+class StateManager:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.results: list[dict[str, Any]] = self._carregar_disco()
+        self.job: dict[str, Any] = {
+            "active": False,
+            "job_id": None,
+            "processed": len(self.results),
+            "total": len(self.results),
+            "current_url": "",
+            "current_id": "",
+            "status": "idle",
+            "message": "Última análise concluída" if self.results else "Pronto para iniciar",
+            "cancelled": False,
+        }
+        self._cancel_event = threading.Event()
+        self._subscribers: dict[str, list[queue.Queue[dict[str, Any]]]] = {}
+
+    def _carregar_disco(self) -> list[dict[str, Any]]:
+        if ARQUIVO_LOTE_JSON.exists():
+            try:
+                dados = json.loads(ARQUIVO_LOTE_JSON.read_text(encoding="utf-8"))
+                if isinstance(dados, list) and dados:
+                    return scoring.prioridade_fila([dict(r) for r in dados])
+            except Exception:
+                pass
+        return []
+
+    def _salvar_disco(self, resultados: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        ordenados = scoring.prioridade_fila([dict(r) for r in resultados])
+        PASTA_RESULTS.mkdir(parents=True, exist_ok=True)
+        ARQUIVO_LOTE_JSON.write_text(
+            json.dumps(ordenados, ensure_ascii=False, indent=2, default=str),
+            encoding="utf-8",
+        )
+        df_csv = _serializar_para_csv(ordenados)
+        df_csv.to_csv(ARQUIVO_LOTE_CSV, index=False, encoding="utf-8")
+        return ordenados
+
+    def get_snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            res = list(self.results)
+            job = dict(self.job)
+        csv_path = _encontrar_csv_padrao()
+        default_csv: dict[str, Any] = {"exists": False, "filename": "", "count": 0, "preview": []}
+        if csv_path and csv_path.exists():
+            try:
+                rows = ler_csv_urls(csv_path.read_bytes())
+                default_csv = {
+                    "exists": True,
+                    "filename": csv_path.name,
+                    "path": str(csv_path.relative_to(PASTA_BASE)),
+                    "count": len(rows),
+                    "preview": rows[:15],
+                }
+            except Exception:
+                pass
+
+        api_key_ok = bool(
+            os.getenv("ANTHROPIC_API_KEY", "").strip()
+            if analyzer.LLM_PROVIDER == "anthropic"
+            else os.getenv("OPENAI_API_KEY", "").strip()
+        )
+        return {
+            "results": res,
+            "summary": _resumo_resultados(res),
+            "default_csv": default_csv,
+            "job": job,
+            "config": {
+                "llm_provider": analyzer.LLM_PROVIDER,
+                "llm_model": analyzer.LLM_MODEL,
+                "llm_effort": analyzer.LLM_EFFORT,
+                "api_key_configured": api_key_ok,
+                "prompt_version": analyzer.VERSAO_PROMPT,
+                "usar_ia_default": True,
+                "usar_externas_default": True,
+            },
+        }
+
+    def clear_results(self) -> dict[str, Any]:
+        with self._lock:
+            if self.job["active"]:
+                self._cancel_event.set()
+            self.results = []
+            self.job = {
+                "active": False,
+                "job_id": None,
+                "processed": 0,
+                "total": 0,
+                "current_url": "",
+                "current_id": "",
+                "status": "idle",
+                "message": "Pronto para iniciar",
+                "cancelled": False,
+            }
+            if ARQUIVO_LOTE_JSON.exists():
+                ARQUIVO_LOTE_JSON.write_text("[]", encoding="utf-8")
+            if ARQUIVO_LOTE_CSV.exists():
+                pd.DataFrame(columns=CAMPOS).to_csv(ARQUIVO_LOTE_CSV, index=False, encoding="utf-8")
+        return self.get_snapshot()
+
+    def _emit(self, job_id: str, event_type: str, payload: dict[str, Any]) -> None:
+        with self._lock:
+            subs = list(self._subscribers.get(job_id, []))
+        for q in subs:
+            q.put({"event": event_type, "data": payload})
+
+    def subscribe(self, job_id: str) -> queue.Queue[dict[str, Any]]:
+        q: queue.Queue[dict[str, Any]] = queue.Queue()
+        with self._lock:
+            self._subscribers.setdefault(job_id, []).append(q)
+        return q
+
+    def unsubscribe(self, job_id: str, q: queue.Queue[dict[str, Any]]) -> None:
+        with self._lock:
+            subs = self._subscribers.get(job_id, [])
+            if q in subs:
+                subs.remove(q)
+
+    def cancel_job(self) -> bool:
+        with self._lock:
+            if not self.job["active"]:
+                return False
+            self._cancel_event.set()
+            self.job["cancelled"] = True
+            self.job["message"] = "Cancelando após a URL atual..."
+            return True
+
+    def start_batch(
+        self,
+        items: list[dict[str, str]],
+        mode: str = "replace",
+        usar_ia: bool = True,
+        usar_externas: bool = True,
+    ) -> dict[str, Any]:
+        with self._lock:
+            if self.job["active"]:
+                raise RuntimeError("Já existe uma análise em andamento. Aguarde ou cancele antes de iniciar outra.")
+            job_id = uuid.uuid4().hex[:10]
+            self._cancel_event.clear()
+            base_results = [] if mode == "replace" else [dict(r) for r in self.results]
+            if mode == "replace":
+                self.results = []
+            self.job = {
+                "active": True,
+                "job_id": job_id,
+                "processed": 0,
+                "total": len(items),
+                "current_url": items[0]["url_bruta"] if items else "",
+                "current_id": items[0]["id"] if items else "",
+                "status": "running",
+                "message": f"Iniciando análise de {len(items)} URL(s)...",
+                "cancelled": False,
+            }
+
+        t = threading.Thread(
+            target=self._run_batch,
+            args=(job_id, items, base_results, usar_ia, usar_externas),
+            daemon=True,
+        )
+        t.start()
+        return {"job_id": job_id, "total": len(items)}
+
+    def _run_batch(
+        self,
+        job_id: str,
+        items: list[dict[str, str]],
+        base_results: list[dict[str, Any]],
+        usar_ia: bool,
+        usar_externas: bool,
+    ) -> None:
+        resultados = list(base_results)
+        vistos_dominio: dict[str, dict[str, Any]] = {}
+        for existing in resultados:
+            dom_e = existing.get("dominio")
+            if dom_e and dom_e != "desconhecido" and existing.get("status") != STATUS_DUPLICADO:
+                vistos_dominio[dom_e] = existing
+
+        total = len(items)
+        try:
+            for idx, item in enumerate(items, start=1):
+                if self._cancel_event.is_set():
+                    break
+                id_linha = str(item.get("id") or idx)
+                url_bruta = str(item.get("url_bruta") or "").strip()
+
+                with self._lock:
+                    self.job.update({
+                        "current_url": url_bruta or "(vazio)",
+                        "current_id": id_linha,
+                        "message": f"Analisando [{idx}/{total}]: {url_bruta or '(vazio)'}",
+                    })
+                    job_snap = dict(self.job)
+                self._emit(job_id, "progress", {"job": job_snap})
+
+                info = scraper.normalize_url(url_bruta)
+                dom = info.get("dominio")
+
+                if info.get("tipo") == "site" and dom and dom in vistos_dominio:
+                    orig = vistos_dominio[dom]
+                    r = resultado_erro(
+                        id_linha,
+                        url_bruta,
+                        STATUS_DUPLICADO,
+                        f"mesmo domínio já analisado na linha id={orig.get('id')} ({dom})",
+                    )
+                    r["url_normalizada"] = info["url_normalizada"]
+                    r["dominio"] = dom
+                    r["nome_loja"] = orig.get("nome_loja", "")
+                else:
+                    r = analyze_url(
+                        url_bruta,
+                        id_linha=id_linha,
+                        usar_ia=usar_ia,
+                        usar_externas=usar_externas,
+                    )
+                    if info.get("tipo") == "site" and dom:
+                        vistos_dominio[dom] = r
+
+                resultados.append(r)
+                ordenados = self._salvar_disco(resultados)
+
+                with self._lock:
+                    self.results = ordenados
+                    self.job.update({
+                        "processed": idx,
+                        "message": f"Processadas {idx} de {total} URL(s)",
+                    })
+                    job_snap = dict(self.job)
+
+                self._emit(
+                    job_id,
+                    "item",
+                    {
+                        "job": job_snap,
+                        "item": r,
+                        "results": ordenados,
+                        "summary": _resumo_resultados(ordenados),
+                    },
+                )
+
+            cancelled = self._cancel_event.is_set()
+            with self._lock:
+                self.job.update({
+                    "active": False,
+                    "status": "cancelled" if cancelled else "done",
+                    "cancelled": cancelled,
+                    "current_url": "",
+                    "message": (
+                        f"Análise cancelada ({self.job['processed']} de {total} concluídas)"
+                        if cancelled
+                        else "Última análise concluída"
+                    ),
+                })
+                final_snap = {
+                    "job": dict(self.job),
+                    "results": list(self.results),
+                    "summary": _resumo_resultados(self.results),
+                }
+            self._emit(job_id, "cancelled" if cancelled else "done", final_snap)
+        except Exception as exc:
+            with self._lock:
+                self.job.update({
+                    "active": False,
+                    "status": "error",
+                    "message": f"Erro no processamento: {exc}",
+                })
+                err_snap = {"job": dict(self.job), "error": str(exc)}
+            self._emit(job_id, "error", err_snap)
+
+    def analyze_single_now(
+        self,
+        url_bruta: str,
+        usar_ia: bool = True,
+        usar_externas: bool = True,
+        id_linha: str | None = None,
+    ) -> dict[str, Any]:
+        with self._lock:
+            existentes = [dict(r) for r in self.results]
+        next_id = id_linha or str(
+            max(
+                [int(r["id"]) for r in existentes if str(r.get("id", "")).isdigit()] or [0]
+            )
+            + 1
+        )
+        info = scraper.normalize_url(url_bruta)
+        dom = info.get("dominio")
+        duplicado_de = None
+        if info.get("tipo") == "site" and dom:
+            for e in existentes:
+                if e.get("dominio") == dom and e.get("status") != STATUS_DUPLICADO:
+                    duplicado_de = e
+                    break
+
+        if duplicado_de is not None:
+            r = resultado_erro(
+                next_id,
+                url_bruta,
+                STATUS_DUPLICADO,
+                f"mesmo domínio já analisado na linha id={duplicado_de.get('id')} ({dom})",
+            )
+            r["url_normalizada"] = info["url_normalizada"]
+            r["dominio"] = dom
+            r["nome_loja"] = duplicado_de.get("nome_loja", "")
+        else:
+            r = analyze_url(url_bruta, id_linha=next_id, usar_ia=usar_ia, usar_externas=usar_externas)
+
+        existentes.append(r)
+        ordenados = self._salvar_disco(existentes)
+        with self._lock:
+            self.results = ordenados
+            if not self.job["active"]:
+                self.job.update({
+                    "processed": len(ordenados),
+                    "total": len(ordenados),
+                    "status": "done",
+                    "message": "Última análise concluída",
+                })
+        atualizado = next(
+            (x for x in ordenados if str(x.get("id")) == str(r.get("id")) and x.get("url_original") == r.get("url_original")),
+            r,
+        )
+        return {
+            "item": atualizado,
+            "results": ordenados,
+            "summary": _resumo_resultados(ordenados),
+            "job": dict(self.job),
+        }
+
+    def analyze_manual_entry(
+        self,
+        id_linha: str,
+        url_original: str,
+        conteudo_manual: str,
+        usar_ia: bool = True,
+        usar_externas: bool = True,
+    ) -> dict[str, Any]:
+        novo = analyze_manual_text(
+            url_original,
+            conteudo_manual,
+            id_linha=id_linha,
+            usar_ia=usar_ia,
+            usar_externas=usar_externas,
+        )
+        with self._lock:
+            atuais = [dict(r) for r in self.results]
+        substituido = False
+        atualizados = []
+        for item in atuais:
+            if not substituido and str(item.get("id")) == str(id_linha) and item.get("url_original") == url_original:
+                atualizados.append(novo)
+                substituido = True
+            else:
+                atualizados.append(item)
+        if not substituido:
+            atualizados.append(novo)
+
+        ordenados = self._salvar_disco(atualizados)
+        with self._lock:
+            self.results = ordenados
+        atualizado = next(
+            (x for x in ordenados if str(x.get("id")) == str(id_linha) and x.get("url_original") == url_original),
+            novo,
+        )
+        return {
+            "item": atualizado,
+            "results": ordenados,
+            "summary": _resumo_resultados(ordenados),
+        }
+
+
+STATE = StateManager()
+
+
+# ---------------------------------------------------------------------------
+# Rotas HTTP & SSE
+# ---------------------------------------------------------------------------
+
+async def homepage(_request: Request) -> Response:
+    return FileResponse(PASTA_STATIC / "index.html")
+
+
+async def api_state(_request: Request) -> JSONResponse:
+    return JSONResponse(STATE.get_snapshot())
+
+
+async def api_csv_parse(request: Request) -> JSONResponse:
+    ctype = request.headers.get("content-type", "")
+    if "multipart/form-data" in ctype:
+        form = await request.form()
+        upload = form.get("file")
+        if upload is None:
+            return JSONResponse({"error": "Nenhum arquivo CSV enviado."}, status_code=400)
+        conteudo = await upload.read()
+        filename = getattr(upload, "filename", "urls.csv") or "urls.csv"
+        rows = ler_csv_urls(conteudo)
+        if not rows:
+            return JSONResponse(
+                {"error": "Não encontramos URLs válidas no CSV. Verifique as colunas id e url_bruta."},
+                status_code=400,
+            )
+        return JSONResponse({"filename": filename, "count": len(rows), "rows": rows})
+
+    body = await request.json()
+    if body.get("use_default"):
+        csv_path = _encontrar_csv_padrao()
+        if not csv_path or not csv_path.exists():
+            return JSONResponse({"error": "Arquivo data/URLs.csv não encontrado no projeto."}, status_code=404)
+        rows = ler_csv_urls(csv_path.read_bytes())
+        return JSONResponse({"filename": csv_path.name, "count": len(rows), "rows": rows})
+
+    return JSONResponse({"error": "Requisição inválida."}, status_code=400)
+
+
+async def api_analyze_batch(request: Request) -> JSONResponse:
+    body = await request.json()
+    raw_items = body.get("items") or []
+    mode = body.get("mode", "replace")
+    usar_ia = bool(body.get("usar_ia", True))
+    usar_externas = bool(body.get("usar_externas", True))
+    limit = body.get("limit")
+
+    items = []
+    for idx, it in enumerate(raw_items, start=1):
+        if isinstance(it, str):
+            items.append({"id": str(idx), "url_bruta": it.strip()})
+        elif isinstance(it, dict):
+            items.append({
+                "id": str(it.get("id") or idx),
+                "url_bruta": str(it.get("url_bruta") or it.get("url") or "").strip(),
+            })
+
+    if isinstance(limit, int) and limit > 0:
+        items = items[:limit]
+
+    if not items:
+        return JSONResponse({"error": "Informe pelo menos uma URL para analisar."}, status_code=400)
+
+    try:
+        info = STATE.start_batch(items, mode=mode, usar_ia=usar_ia, usar_externas=usar_externas)
+        return JSONResponse(info)
+    except RuntimeError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=409)
+
+
+async def api_analyze_stream(request: Request) -> StreamingResponse:
+    job_id = request.path_params["job_id"]
+    q = STATE.subscribe(job_id)
+
+    async def event_generator():
+        try:
+            # Envia snapshot inicial imediatamente caso o job já tenha avançado ou terminado
+            snap = STATE.get_snapshot()
+            yield f"event: snapshot\ndata: {json.dumps(snap, ensure_ascii=False, default=str)}\n\n"
+            if not snap["job"]["active"] and snap["job"]["job_id"] == job_id:
+                ev_name = snap["job"]["status"] if snap["job"]["status"] in ("done", "cancelled", "error") else "done"
+                yield f"event: {ev_name}\ndata: {json.dumps(snap, ensure_ascii=False, default=str)}\n\n"
+                return
+
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    msg = await asyncio.to_thread(q.get, True, 1.0)
+                    ev = msg["event"]
+                    data = json.dumps(msg["data"], ensure_ascii=False, default=str)
+                    yield f"event: {ev}\ndata: {data}\n\n"
+                    if ev in ("done", "cancelled", "error"):
+                        break
+                except queue.Empty:
+                    yield ": keep-alive\n\n"
+        finally:
+            STATE.unsubscribe(job_id, q)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+    )
+
+
+async def api_analyze_cancel(_request: Request) -> JSONResponse:
+    ok = STATE.cancel_job()
+    return JSONResponse({"cancelled": ok})
+
+
+async def api_analyze_single(request: Request) -> JSONResponse:
+    body = await request.json()
+    url_bruta = str(body.get("url") or "").strip()
+    if not url_bruta:
+        return JSONResponse({"error": "Informe uma URL para analisar."}, status_code=400)
+    usar_ia = bool(body.get("usar_ia", True))
+    usar_externas = bool(body.get("usar_externas", True))
+    res = await asyncio.to_thread(STATE.analyze_single_now, url_bruta, usar_ia, usar_externas)
+    return JSONResponse(res)
+
+
+async def api_analyze_manual(request: Request) -> JSONResponse:
+    body = await request.json()
+    id_linha = str(body.get("id") or "")
+    url_original = str(body.get("url_original") or "").strip()
+    conteudo = str(body.get("conteudo_manual") or "").strip()
+    usar_ia = bool(body.get("usar_ia", True))
+    usar_externas = bool(body.get("usar_externas", True))
+
+    if len(conteudo) < 40:
+        return JSONResponse(
+            {"error": "Cole pelo menos 40 caracteres do conteúdo visível da página."},
+            status_code=400,
+        )
+    res = await asyncio.to_thread(
+        STATE.analyze_manual_entry,
+        id_linha,
+        url_original,
+        conteudo,
+        usar_ia,
+        usar_externas,
+    )
+    return JSONResponse(res)
+
+
+async def api_results_clear(_request: Request) -> JSONResponse:
+    return JSONResponse(STATE.clear_results())
+
+
+def _filtrar_export(request: Request) -> list[dict[str, Any]]:
+    snap = STATE.get_snapshot()
+    dados = snap["results"]
+    squad = (request.query_params.get("squad") or "").strip()
+    q = (request.query_params.get("q") or "").strip().lower()
+    if squad and squad != "all":
+        dados = [r for r in dados if _squad_bucket(r) == squad]
+    if q:
+        dados = [
+            r for r in dados
+            if q in str(r.get("url_original", "")).lower()
+            or q in str(r.get("url_normalizada", "")).lower()
+            or q in str(r.get("nome_loja", "")).lower()
+            or q in str(r.get("dominio", "")).lower()
+            or q in str(r.get("segmento", "")).lower()
+        ]
+    return dados
+
+
+async def api_export_csv(request: Request) -> Response:
+    dados = _filtrar_export(request)
+    csv_bytes = _serializar_para_csv(dados).to_csv(index=False).encode("utf-8-sig")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="raio_x_360_analises.csv"'},
+    )
+
+
+async def api_export_xlsx(request: Request) -> Response:
+    dados = _filtrar_export(request)
+    xlsx_bytes = gerar_xlsx_bytes(dados)
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="raio_x_360_analises.xlsx"'},
+    )
+
+
+async def api_export_json(request: Request) -> Response:
+    dados = _filtrar_export(request)
+    json_bytes = json.dumps(dados, ensure_ascii=False, indent=2, default=str).encode("utf-8")
+    return Response(
+        content=json_bytes,
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="raio_x_360_completo.json"'},
+    )
+
+
+async def api_docs(_request: Request) -> JSONResponse:
+    metodo_md = (PASTA_DOCS / "metodo.md").read_text(encoding="utf-8") if (PASTA_DOCS / "metodo.md").exists() else ""
+    fontes_md = (PASTA_DOCS / "fontes.md").read_text(encoding="utf-8") if (PASTA_DOCS / "fontes.md").exists() else ""
+    configs = {}
+    for nome in ("scoring", "squads", "portfolio", "policies"):
+        arq = PASTA_CONFIG / f"{nome}.json"
+        if arq.exists():
+            configs[nome] = json.loads(arq.read_text(encoding="utf-8"))
+    return JSONResponse({
+        "metodo_md": metodo_md,
+        "fontes_md": fontes_md,
+        "configs": configs,
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
+
+
+routes = [
+    Route("/", homepage),
+    Route("/api/state", api_state),
+    Route("/api/csv/parse", api_csv_parse, methods=["POST"]),
+    Route("/api/analyze/batch", api_analyze_batch, methods=["POST"]),
+    Route("/api/analyze/stream/{job_id}", api_analyze_stream),
+    Route("/api/analyze/cancel", api_analyze_cancel, methods=["POST"]),
+    Route("/api/analyze/single", api_analyze_single, methods=["POST"]),
+    Route("/api/analyze/manual", api_analyze_manual, methods=["POST"]),
+    Route("/api/results/clear", api_results_clear, methods=["POST"]),
+    Route("/api/export/csv", api_export_csv),
+    Route("/api/export/xlsx", api_export_xlsx),
+    Route("/api/export/json", api_export_json),
+    Route("/api/docs", api_docs),
+    Mount("/static", app=StaticFiles(directory=str(PASTA_STATIC)), name="static"),
+]
+
+PASTA_STATIC.mkdir(parents=True, exist_ok=True)
+app = Starlette(debug=False, routes=routes)
+
+
+if __name__ == "__main__":
+    host = os.getenv("HOST", "127.0.0.1")
+    port = int(os.getenv("PORT", "8501"))
+    uvicorn.run(app, host=host, port=port, log_level="info")

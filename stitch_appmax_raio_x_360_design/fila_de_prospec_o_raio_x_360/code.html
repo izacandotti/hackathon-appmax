@@ -1,0 +1,340 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fila de Prospecção — Raio-X 360</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cream-ground': '#F6F2EB',
+        'surface': '#FFFDF9',
+        'on-surface': '#141216',
+        'surface-muted': '#ECE5DA',
+        'on-surface-muted': '#141216',
+        'border-subtle': '#F0EAE0',
+        'ink-primary': '#141216',
+        'ink-secondary': '#3B3640',
+        'ink-muted': '#6E6873',
+        'ink-subtle': '#8D8792',
+        'primary': '#141216',
+        'on-primary': '#F6F2EB',
+        'sidebar': '#141216',
+        'on-sidebar': '#FFFDF9',
+        'sidebar-active': '#26222B',
+        'on-sidebar-active': '#FFFDF9',
+        'lilac-accent': '#A98BF0',
+        'lilac-tint': '#F3EEFD',
+        'squad-enterprise': '#D8CCF6',
+        'on-squad-enterprise': '#141216',
+        'squad-growth': '#F4C9DF',
+        'on-squad-growth': '#141216',
+        'squad-digital': '#F4DE9C',
+        'on-squad-digital': '#141216',
+        'squad-longtail': '#C6D9F2',
+        'on-squad-longtail': '#141216',
+        'squad-unanalyzable': '#ECE5DA',
+        'on-squad-unanalyzable': '#141216',
+        'risk-low': '#3E9B67',
+        'risk-review': '#D08A1E',
+        'risk-blocked': '#C8402F',
+        'risk-unknown': '#CFC6B8',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '16px',
+        'md': '20px',
+        'lg': '26px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"DM Sans"', 'sans-serif'],
+        'headline': ['"DM Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['52px', { lineHeight: '58px', letterSpacing: '-1.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '400' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '400' }],
+        'headline-md': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'headline-sm': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-cream-ground text-ink-primary font-body antialiased">
+  <div class="min-h-[1024px] bg-cream-ground p-gutter-lg flex gap-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Sidebar fixa preta -->
+    <aside class="w-[220px] shrink-0 bg-sidebar text-on-sidebar rounded-xl p-gutter-lg flex flex-col justify-between min-h-[calc(1024px-48px)]" data-stitch-vh="min-h-[calc(1024px-48px)]===min-h-[calc(100vh-48px)]">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center gap-gutter-sm px-gutter-xs pt-gutter-xs">
+          <span class="w-2.5 h-2.5 rounded-full bg-lilac-accent shrink-0" aria-hidden="true"></span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-sidebar tracking-tight">raio-x 360</span>
+        </div>
+
+        <nav aria-label="Navegação principal" class="flex flex-col gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="px-gutter-md text-label-sm text-ink-subtle mb-gutter-xs">Geral</span>
+            <a href="../analise-cards/AnaliseCards.html" class="flex items-center gap-gutter-sm rounded-DEFAULT text-ink-subtle hover:text-on-sidebar px-gutter-md py-gutter-sm font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">adjust</span>
+              <span data-design-text-token="label-md">Análise</span>
+            </a>
+            <a href="FilaDetalhe.html" aria-current="page" class="relative flex items-center gap-gutter-sm rounded-DEFAULT bg-sidebar-active text-on-sidebar-active px-gutter-md py-gutter-sm font-label text-label-md">
+              <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
+              <span class="material-symbols-outlined text-title-md text-on-sidebar-active" aria-hidden="true">reorder</span>
+              <span data-design-text-token="label-md">Fila</span>
+            </a>
+            <a href="../analise-tabela/AnaliseTabela.html" class="flex items-center gap-gutter-sm rounded-DEFAULT text-ink-subtle hover:text-on-sidebar px-gutter-md py-gutter-sm font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">table_rows</span>
+              <span data-design-text-token="label-md">Tabela</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="px-gutter-md text-label-sm text-ink-subtle mb-gutter-xs">Ferramentas</span>
+            <a href="#metodo" class="flex items-center gap-gutter-sm rounded-DEFAULT text-ink-subtle hover:text-on-sidebar px-gutter-md py-gutter-sm font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">diamond</span>
+              <span data-design-text-token="label-md">Método e fontes</span>
+            </a>
+            <a href="#configuracoes" class="flex items-center gap-gutter-sm rounded-DEFAULT text-ink-subtle hover:text-on-sidebar px-gutter-md py-gutter-sm font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+              <span data-design-text-token="label-md">Configurações</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
+      <footer class="px-gutter-xs pt-gutter-lg">
+        <p data-design-text-token="label-sm" class="text-label-sm text-ink-subtle">Appmax</p>
+        <p data-design-text-token="label-sm" class="text-label-sm text-ink-subtle">Hackathon TalentIA Lab</p>
+      </footer>
+    </aside>
+
+    <!-- Conteúdo principal -->
+    <div class="flex-1 min-w-0 flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <!-- Barra de busca e download no topo -->
+        <header class="flex items-center gap-gutter-md">
+          <label class="flex-1 bg-surface rounded-full px-gutter-lg py-gutter-sm flex items-center gap-gutter-sm border border-border-subtle cursor-text">
+            <span class="material-symbols-outlined text-title-md text-ink-muted" aria-hidden="true">search</span>
+            <input type="search" placeholder="Buscar loja ou URL" class="w-full bg-transparent border-0 p-0 text-body-md text-ink-primary placeholder:text-ink-muted focus:ring-0">
+          </label>
+          <button type="button" aria-label="Baixar relatório" class="w-10 h-10 rounded-full bg-primary text-on-primary inline-flex items-center justify-center shrink-0 hover:bg-ink-secondary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_downward</span>
+          </button>
+        </header>
+
+        <main class="flex flex-col gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 data-design-text-token="display-lg" class="font-display text-display-lg text-ink-primary">Fila de prospecção</h1>
+            <p data-design-text-token="body-md" class="text-body-md text-ink-secondary">Selecione uma loja para ver a análise completa e conferir as fontes.</p>
+          </div>
+
+          <!-- Lista à esquerda + painel conectado à direita -->
+          <div class="grid grid-cols-1 lg:grid-cols-[330px_1fr] items-start gap-y-gutter-md lg:gap-x-0">
+            <!-- Lista vertical de linhas -->
+            <ul class="flex flex-col gap-gutter-sm lg:pr-gutter-md" role="listbox" aria-label="Lojas na fila">
+              <li>
+                <button type="button" class="w-full text-left rounded-lg bg-surface-muted px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-squad-growth/60 transition-colors duration-state-change">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="w-8 h-8 rounded-full bg-squad-growth text-on-squad-growth inline-flex items-center justify-center font-label text-label-md shrink-0">G</span>
+                    <div class="min-w-0">
+                      <p data-design-text-token="label-lg" class="text-label-lg text-ink-primary font-medium truncate">Moda Aurora</p>
+                      <p data-design-text-token="body-sm" class="text-body-sm text-ink-secondary truncate">Growth · modaaurora.com.br</p>
+                    </div>
+                  </div>
+                  <span data-design-text-token="label-md" class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs text-label-md tabular-nums shrink-0">84</span>
+                </button>
+              </li>
+
+              <li>
+                <button type="button" class="w-full text-left rounded-lg bg-surface-muted px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-squad-enterprise/60 transition-colors duration-state-change">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="w-8 h-8 rounded-full bg-squad-enterprise text-on-squad-enterprise inline-flex items-center justify-center font-label text-label-md shrink-0">E</span>
+                    <div class="min-w-0">
+                      <p data-design-text-token="label-lg" class="text-label-lg text-ink-primary font-medium truncate">MegaEletro Brasil</p>
+                      <p data-design-text-token="body-sm" class="text-body-sm text-ink-secondary truncate">Enterprise · megaeletro.com.br</p>
+                    </div>
+                  </div>
+                  <span data-design-text-token="label-md" class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs text-label-md tabular-nums shrink-0">81</span>
+                </button>
+              </li>
+
+              <li>
+                <button type="button" class="w-full text-left rounded-lg bg-surface-muted px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-squad-digital/60 transition-colors duration-state-change">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="w-8 h-8 rounded-full bg-squad-digital text-on-squad-digital inline-flex items-center justify-center font-label text-label-md shrink-0">D</span>
+                    <div class="min-w-0">
+                      <p data-design-text-token="label-lg" class="text-label-lg text-ink-primary font-medium truncate">Academia do Café</p>
+                      <p data-design-text-token="body-sm" class="text-body-sm text-ink-secondary truncate">Digital · academiadocafe.com</p>
+                    </div>
+                  </div>
+                  <span data-design-text-token="label-md" class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs text-label-md tabular-nums shrink-0">70</span>
+                </button>
+              </li>
+
+              <!-- Linha selecionada fundida com o painel da mesma cor (Growth / rosa) -->
+              <li>
+                <button type="button" aria-selected="true" class="w-full text-left rounded-lg lg:rounded-r-none bg-squad-growth px-gutter-md py-gutter-md lg:pr-gutter-xl lg:-mr-gutter-md flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="w-8 h-8 rounded-full bg-surface text-ink-primary inline-flex items-center justify-center font-label text-label-md shrink-0">G</span>
+                    <div class="min-w-0">
+                      <p data-design-text-token="label-lg" class="text-label-lg text-ink-primary font-semibold truncate">VitaForte</p>
+                      <p data-design-text-token="body-sm" class="text-body-sm text-ink-secondary truncate">Growth · vitaforte.com.br</p>
+                    </div>
+                  </div>
+                  <span data-design-text-token="label-md" class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs text-label-md tabular-nums shrink-0">66</span>
+                </button>
+              </li>
+
+              <li>
+                <button type="button" class="w-full text-left rounded-lg bg-surface-muted px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-squad-longtail/60 transition-colors duration-state-change">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="w-8 h-8 rounded-full bg-squad-longtail text-on-squad-longtail inline-flex items-center justify-center font-label text-label-md shrink-0">L</span>
+                    <div class="min-w-0">
+                      <p data-design-text-token="label-lg" class="text-label-lg text-ink-primary font-medium truncate">Casa Verde</p>
+                      <p data-design-text-token="body-sm" class="text-body-sm text-ink-secondary truncate">Long tail · casaverde.shop</p>
+                    </div>
+                  </div>
+                  <span data-design-text-token="label-md" class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs text-label-md tabular-nums shrink-0">61</span>
+                </button>
+              </li>
+
+              <li>
+                <button type="button" class="w-full text-left rounded-lg bg-surface-muted px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-squad-longtail/60 transition-colors duration-state-change">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="w-8 h-8 rounded-full bg-squad-longtail text-on-squad-longtail inline-flex items-center justify-center font-label text-label-md shrink-0">L</span>
+                    <div class="min-w-0">
+                      <p data-design-text-token="label-lg" class="text-label-lg text-ink-primary font-medium truncate">Mundo das Réplicas</p>
+                      <p data-design-text-token="body-sm" class="text-body-sm text-ink-secondary truncate">Long tail · mundoreplicas.shop</p>
+                    </div>
+                  </div>
+                  <span data-design-text-token="label-md" class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs text-label-md tabular-nums shrink-0">58</span>
+                </button>
+              </li>
+            </ul>
+
+            <!-- Painel de detalhe (mesma cor do squad selecionado) -->
+            <section class="rounded-lg bg-squad-growth text-on-squad-growth p-gutter-xl flex flex-col gap-gutter-lg">
+              <header class="flex flex-wrap items-start justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <a href="https://vitaforte.com.br" target="_blank" rel="noopener" class="inline-flex items-center gap-gutter-xs underline underline-offset-4 decoration-ink-primary/40 hover:decoration-ink-primary">
+                    <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink-primary">VitaForte ↗</h2>
+                  </a>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-ink-secondary">Suplementos esportivos · vitaforte.com.br</p>
+                </div>
+                <span class="inline-flex items-center rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums">
+                  <span data-design-text-token="label-sm">id 52 · #4 na fila</span>
+                </span>
+              </header>
+
+              <!-- Três números grandes lado a lado -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-lg pt-gutter-xs">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink-primary tabular-nums">66</span>
+                  <span data-design-text-token="body-sm" class="text-body-sm text-ink-secondary">Potencial</span>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink-primary tabular-nums">47</span>
+                  <span data-design-text-token="body-sm" class="text-body-sm text-ink-secondary">Risco · revisão humana</span>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink-primary">Média</span>
+                  <span data-design-text-token="body-sm" class="text-body-sm text-ink-secondary tabular-nums">Confiança · cobertura 70%</span>
+                </div>
+              </div>
+
+              <!-- Lista em duas colunas -->
+              <dl class="grid grid-cols-1 md:grid-cols-[150px_1fr] gap-y-gutter-md gap-x-gutter-lg border-t border-ink-primary/10 pt-gutter-lg text-body-sm">
+                <dt data-design-text-token="body-sm" class="text-ink-secondary">Squad</dt>
+                <dd data-design-text-token="body-sm" class="text-ink-primary">
+                  <strong class="font-semibold">Growth</strong> · Nuvemshop, cartão + Pix + boleto e Instagram linkado
+                </dd>
+
+                <dt data-design-text-token="body-sm" class="text-ink-secondary">Produtos com fit</dt>
+                <dd data-design-text-token="body-sm" class="text-ink-primary">
+                  1. Assinaturas · 2. Store Credits (cashback) · 3. Recuperação de Pix
+                </dd>
+
+                <dt data-design-text-token="body-sm" class="text-ink-secondary">Suporte</dt>
+                <dd class="flex flex-col gap-gutter-xs">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span data-design-text-token="label-sm" class="rounded-full bg-surface text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm">Fato</span>
+                    <span data-design-text-token="body-sm" class="text-ink-primary">Integração Nuvemshop</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-sm">
+                    <span data-design-text-token="label-sm" class="rounded-full bg-surface text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm">Hipótese</span>
+                    <span data-design-text-token="body-sm" class="text-ink-primary">Dúvidas sobre prazo de entrega (7 a 12 dias)</span>
+                  </div>
+                </dd>
+
+                <dt data-design-text-token="body-sm" class="text-ink-secondary">Alertas</dt>
+                <dd class="flex flex-col gap-gutter-xs text-ink-primary">
+                  <p data-design-text-token="body-sm">
+                    Suplementos estão na zona cinzenta da política · <a href="https://vitaforte.com.br" target="_blank" rel="noopener" class="underline underline-offset-4">site ↗</a>
+                  </p>
+                  <p data-design-text-token="body-sm">
+                    Domínio registrado há 5 meses · <a href="https://registro.br" target="_blank" rel="noopener" class="underline underline-offset-4">Registro.br ↗</a>
+                  </p>
+                </dd>
+
+                <dt data-design-text-token="body-sm" class="text-ink-secondary">Evidência</dt>
+                <dd data-design-text-token="body-sm" class="text-ink-primary">
+                  “Whey protein com 20% OFF no Pix” · <a href="https://vitaforte.com.br/whey" target="_blank" rel="noopener" class="underline underline-offset-4">vitaforte.com.br/whey ↗</a> · 05/12
+                </dd>
+
+                <dt data-design-text-token="body-sm" class="text-ink-secondary">Limitações</dt>
+                <dd data-design-text-token="body-sm" class="text-ink-primary">
+                  Reputação desconhecida: Reclame Aqui indisponível.
+                </dd>
+              </dl>
+            </section>
+          </div>
+        </main>
+      </div>
+
+      <footer>
+        <p data-design-text-token="label-sm" class="text-label-sm text-ink-muted">Dados fictícios, apenas para referência visual.</p>
+      </footer>
+    </div>
+  </div>
+
+
+</body></html>
