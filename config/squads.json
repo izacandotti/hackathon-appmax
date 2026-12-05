@@ -6,6 +6,14 @@
     "Digital": "Infoprodutos, assinaturas e recorrência, com outra lógica de risco.",
     "Long tail": "Pequenas lojas, atendimento escalável e onboarding automatizado."
   },
+  "limiares": {
+    "plataformas_robustas": ["VTEX", "Magento", "Salesforce Commerce", "SAP"],
+    "plataformas_profissionais": ["Shopify", "Nuvemshop", "Tray", "Loja Integrada", "WooCommerce"],
+    "catalogo_enterprise_min": 2000,
+    "catalogo_growth": [100, 2000],
+    "idade_dominio_growth_meses": 24,
+    "cobertura_minima": 0.4
+  },
   "arvore": [
     {"ordem": 1, "squad": "Digital",
      "condicao": "produto_fisico_ou_digital == 'digital' OU tem_planos_ou_clube == true como oferta principal",

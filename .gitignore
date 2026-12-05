@@ -1,1 +1,8 @@
 .DS_Store
+# segredos e ambiente local (nunca vão para o Git)
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+# cache das fontes externas
+cache/

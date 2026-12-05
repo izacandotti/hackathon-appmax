@@ -41,7 +41,13 @@ Ver `docs/fontes.md` (tabela com acesso, limites, termos e confiança de cada fo
 
 | Quando | O que testamos | Resultado | Decisão |
 |---|---|---|---|
-| | | | |
+| 05/12 Etapa A | `temperature=0` na chamada da IA | Os modelos Claude atuais recusam o parâmetro (erro 400) | Removido. Repetibilidade vem do prompt fixo, `LLM_EFFORT=low` e da conferência de cada trecho. Versão do prompt = hash do arquivo (`extracao-xxxxxxxx`) |
+| 05/12 Etapa A | Proteção SSRF recusando todo IP "reservado" | A rede do time usa NAT64: sites públicos resolvem para `64:ff9b::/96` e eram recusados | O IPv4 embutido no endereço NAT64 é extraído e conferido; IPs privados continuam recusados |
+| 05/12 Etapa A | Link de WhatsApp = "vende por WhatsApp" | Quase toda loja tem botão de WhatsApp de atendimento: inflava o fit de "Checkout e link de pagamento" | Só conta se a IA confirmar com trecho, ou se há WhatsApp e nenhum carrinho |
+| 05/12 Etapa A | Palavras de `policies.json` sem IA | Falsos candidatos ("diamante" = nome de café; "colágeno" em cosmético) | Sem IA, palavra candidata leva no máximo a `revisao_humana`, nunca a `bloqueado`. Bloqueio só com `categoria_risco = proibido` validada pela IA |
+| 05/12 Etapa A | Ausência de sinal em site com pouco texto (ex.: KaBuM, ~600 caracteres sem JavaScript) | Ausência virava nota baixa injusta | Com menos de `limiares.texto_minimo_para_ausencia` (1.500) caracteres, ausência não é usada: o critério fica desconhecido |
+| 05/12 Etapa A | Limiares numéricos (catálogo, ticket, idade do domínio) | Estavam só no texto das réguas | Viraram blocos `limiares` em `scoring.json`, `portfolio.json` e `squads.json`, lidos pelo código |
+| 05/12 Etapa A | Tamanho do catálogo | Raramente declarado na home | Sem número declarado, usamos "mínimo por links de produto na página", marcado como estimativa (hipótese, não fato) |
 
 ## 6. Limites conhecidos
 

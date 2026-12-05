@@ -2,6 +2,14 @@
   "_sobre": "Critérios de nota. Pesos e régua de 0 a 5 são HIPÓTESES do time, não regra oficial. Nota do critério = (nivel / 5) * peso. Critério sem dado = 'desconhecido' (não conta como zero): a nota final é normalizada pelos pesos com dado, e a cobertura mostra quanto foi avaliado.",
   "versao": "v1",
 
+  "limiares": {
+    "_sobre": "Números usados pelo código para aplicar as réguas (hipóteses do time).",
+    "catalogo": {"pequeno": 20, "medio": 100, "grande": 500, "muito_grande": 2000},
+    "idade_dominio_meses": {"nova": 6, "madura": 24},
+    "texto_minimo_para_ausencia": 1500,
+    "_texto_minimo": "Com menos caracteres de texto visível que isso, a AUSÊNCIA de um sinal não é usada (site pode depender de JavaScript)."
+  },
+
   "potencial": {
     "escala": "0-100, maior = melhor lead",
     "criterios": {

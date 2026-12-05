@@ -1,0 +1,261 @@
+"""
+analyzer.py — extração de sinais com IA (com citação conferida).
+
+A IA só EXTRAI e CLASSIFICA com trecho literal do site. Quem calcula nota,
+squad e fila são as regras do scoring.py.
+
+Proteções:
+- O conteúdo do site vai só dentro de <conteudo_do_site> (é dado, não instrução).
+- Cada trecho citado pela IA é conferido contra o texto que enviamos.
+  Trecho que não existe = sinal descartado ("desconhecido").
+- Sem chave, erro 429/5xx ou JSON inválido duas vezes: seguimos sem IA
+  e o pipeline registra isso nas limitações.
+"""
+
+import hashlib
+import json
+import os
+import re
+import threading
+import time
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from scraper import agora
+
+load_dotenv()
+
+PASTA = Path(__file__).parent
+ARQUIVO_PROMPT = PASTA / "prompts" / "extracao.md"
+
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic").strip().lower()
+LLM_MODEL = os.getenv("LLM_MODEL", "claude-opus-5-5").strip()
+LLM_EFFORT = os.getenv("LLM_EFFORT", "low").strip()
+
+# Limita quantas chamadas de IA rodam ao mesmo tempo (o lote usa várias threads).
+SEMAFORO_IA = threading.Semaphore(int(os.getenv("MAX_IA_SIMULTANEAS", "2")))
+
+# Campos que são listas de itens com evidência própria.
+CAMPOS_LISTA = ("sinais_suspeitos", "duvidas_suporte_esperadas")
+
+
+# ---------------------------------------------------------------------------
+# Prompt
+# ---------------------------------------------------------------------------
+
+def carregar_prompt():
+    """
+    Lê prompts/extracao.md e separa as partes SYSTEM e USER (modelo).
+    A versão do prompt é um hash curto do arquivo: mudou o texto, mudou a versão.
+    """
+    texto = ARQUIVO_PROMPT.read_text(encoding="utf-8")
+    system = texto.split("## SYSTEM", 1)[1].split("## USER (modelo)", 1)[0].strip()
+    user = texto.split("## USER (modelo)", 1)[1].split("\n---", 1)[0].strip()
+    versao = "extracao-" + hashlib.sha256(texto.encode("utf-8")).hexdigest()[:8]
+    return system, user, versao
+
+
+SYSTEM_PROMPT, USER_MODELO, VERSAO_PROMPT = carregar_prompt()
+
+
+def montar_mensagem(url_normalizada, paginas_texto, sinais_det):
+    """
+    Monta a mensagem do usuário. paginas_texto = [(url, texto_limpo), ...].
+    Usamos replace (e não format) porque o modelo tem chaves { } do JSON.
+    """
+    blocos = [f"[PÁGINA: {url}]\n{texto}" for url, texto in paginas_texto]
+    # Tira qualquer "</conteudo_do_site>" que o site tenha escrito, para não fechar a tag antes da hora.
+    conteudo = "\n\n".join(blocos).replace("</conteudo_do_site>", "")
+    resumo_det = {k: v["valor"] for k, v in sinais_det.items() if not k.startswith("_")}
+    msg = USER_MODELO.replace("{url_normalizada}", url_normalizada)
+    msg = msg.replace("{sinais_deterministicos_json}", json.dumps(resumo_det, ensure_ascii=False))
+    msg = msg.replace("{paginas_concatenadas_com_url_de_cada_uma}", conteudo)
+    return msg
+
+
+# ---------------------------------------------------------------------------
+# Chamada ao provedor
+# ---------------------------------------------------------------------------
+
+class ErroIA(Exception):
+    """Erro da IA. temporario=True para 429/5xx/rede (vale tentar de novo)."""
+
+    def __init__(self, motivo, temporario=False):
+        super().__init__(motivo)
+        self.temporario = temporario
+
+
+def _chamar_anthropic(mensagens):
+    import anthropic
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        raise ErroIA("sem chave ANTHROPIC_API_KEY no .env")
+    cliente = anthropic.Anthropic(max_retries=0)  # nós mesmos controlamos as tentativas
+    try:
+        # Obs.: os modelos Claude atuais recusam "temperature" (erro 400).
+        # A repetibilidade vem do prompt fixo, do effort baixo e da validação dos trechos.
+        resp = cliente.messages.create(
+            model=LLM_MODEL,
+            max_tokens=16000,
+            system=SYSTEM_PROMPT,
+            messages=mensagens,
+            output_config={"effort": LLM_EFFORT},
+        )
+    except anthropic.RateLimitError:
+        raise ErroIA("limite de requisições da IA (429)", temporario=True)
+    except anthropic.APIStatusError as e:
+        raise ErroIA(f"erro da API de IA (HTTP {e.status_code})", temporario=e.status_code >= 500)
+    except anthropic.APIConnectionError:
+        raise ErroIA("falha de conexão com a API de IA", temporario=True)
+    if resp.stop_reason == "refusal":
+        raise ErroIA("a IA recusou a solicitação (refusal)")
+    return "".join(b.text for b in resp.content if b.type == "text")
+
+
+def _chamar_openai(mensagens):
+    """Alternativa simples (precisa de `pip install openai`)."""
+    try:
+        import openai
+    except ImportError:
+        raise ErroIA("pacote openai não instalado")
+    if not os.getenv("OPENAI_API_KEY"):
+        raise ErroIA("sem chave OPENAI_API_KEY no .env")
+    cliente = openai.OpenAI(max_retries=0)
+    try:
+        resp = cliente.chat.completions.create(
+            model=LLM_MODEL, temperature=0,
+            messages=[{"role": "system", "content": SYSTEM_PROMPT}] + mensagens)
+    except openai.RateLimitError:
+        raise ErroIA("limite de requisições da IA (429)", temporario=True)
+    except openai.APIStatusError as e:
+        raise ErroIA(f"erro da API de IA (HTTP {e.status_code})", temporario=e.status_code >= 500)
+    except openai.APIConnectionError:
+        raise ErroIA("falha de conexão com a API de IA", temporario=True)
+    return resp.choices[0].message.content or ""
+
+
+def chamar_ia(mensagens):
+    """Chama o provedor com backoff curto: até 2 novas tentativas para 429/5xx."""
+    funcao = _chamar_openai if LLM_PROVIDER == "openai" else _chamar_anthropic
+    espera = 2
+    for tentativa in range(3):
+        try:
+            with SEMAFORO_IA:
+                return funcao(mensagens)
+        except ErroIA as e:
+            if not e.temporario or tentativa == 2:
+                raise
+            time.sleep(espera)
+            espera *= 2
+
+
+def extrair_json(texto):
+    """Tira cercas ```json e pega do primeiro '{' ao último '}'. Lança ValueError se não for JSON."""
+    texto = re.sub(r"^```(?:json)?|```$", "", texto.strip(), flags=re.M).strip()
+    inicio, fim = texto.find("{"), texto.rfind("}")
+    if inicio < 0 or fim < 0:
+        raise ValueError("resposta sem objeto JSON")
+    return json.loads(texto[inicio: fim + 1])
+
+
+# ---------------------------------------------------------------------------
+# Validação das citações
+# ---------------------------------------------------------------------------
+
+def _normalizar(texto):
+    return re.sub(r"\s+", " ", str(texto or "")).strip().lower()
+
+
+def localizar_trecho(trecho, paginas_texto):
+    """Devolve a URL da página onde o trecho aparece (tolerando espaços), ou None."""
+    alvo = _normalizar(trecho).strip(" .…\"'")
+    if len(alvo) < 3:
+        return None
+    for url, texto in paginas_texto:
+        if alvo in _normalizar(texto):
+            return url
+    return None
+
+
+def validar_resposta(dados, paginas_texto):
+    """
+    Confere cada trecho citado. Sinal sem trecho válido vira
+    {"valor": "desconhecido", "evidencia": None}. Devolve (dados_validados, descartados).
+    A URL de cada sinal é corrigida para a página onde o trecho está de fato.
+    """
+    validados, descartados = {}, []
+    for campo, sinal in dados.items():
+        if campo == "alertas_injecao":
+            validados[campo] = [str(a)[:200] for a in (sinal or [])]
+            continue
+        if campo in CAMPOS_LISTA:
+            itens_ok = []
+            for item in sinal or []:
+                if not isinstance(item, dict):
+                    continue
+                url = localizar_trecho(item.get("evidencia"), paginas_texto)
+                if url:
+                    itens_ok.append({**item, "url": url})
+                else:
+                    descartados.append(f"{campo}: trecho não encontrado no site ({str(item.get('evidencia'))[:80]!r})")
+            validados[campo] = itens_ok
+            continue
+        if not isinstance(sinal, dict):
+            continue
+        url = localizar_trecho(sinal.get("evidencia"), paginas_texto)
+        if url:
+            validados[campo] = {**sinal, "url": url}
+        else:
+            if sinal.get("evidencia") and sinal.get("valor") not in (None, "", "desconhecido", [], False):
+                descartados.append(f"{campo}: trecho não encontrado no site ({str(sinal.get('evidencia'))[:80]!r})")
+            validados[campo] = {"valor": "desconhecido", "evidencia": None, "url": None}
+    return validados, descartados
+
+
+# ---------------------------------------------------------------------------
+# Função principal
+# ---------------------------------------------------------------------------
+
+def extract_signals(url, paginas_texto, sinais_det):
+    """
+    url: URL normalizada; paginas_texto: [(url, texto_limpo)]; sinais_det: sinais do scraper.
+    Devolve:
+    {status_ia: ok|sem_chave|falha, motivo, modelo, versao_prompt, data,
+     dados: {...validados...}, descartados: [...], alertas_injecao: [...]}
+    Nunca lança exceção.
+    """
+    saida = {"status_ia": "falha", "motivo": "", "modelo": f"{LLM_PROVIDER}:{LLM_MODEL}",
+             "versao_prompt": VERSAO_PROMPT, "data": agora(), "dados": {},
+             "descartados": [], "alertas_injecao": []}
+    if not paginas_texto:
+        saida["motivo"] = "sem texto coletado para enviar à IA"
+        return saida
+
+    mensagens = [{"role": "user", "content": montar_mensagem(url, paginas_texto, sinais_det)}]
+    try:
+        resposta = chamar_ia(mensagens)
+        try:
+            dados = extrair_json(resposta)
+        except ValueError:
+            # Segunda chance: pedimos só o JSON.
+            mensagens += [{"role": "assistant", "content": resposta or "(vazio)"},
+                          {"role": "user", "content": "Responda APENAS com o JSON válido no formato pedido, sem texto antes ou depois."}]
+            dados = extrair_json(chamar_ia(mensagens))
+    except ErroIA as e:
+        saida["status_ia"] = "sem_chave" if "sem chave" in str(e) else "falha"
+        saida["motivo"] = str(e)
+        return saida
+    except ValueError as e:
+        saida["motivo"] = f"a IA não devolveu JSON válido em 2 tentativas ({e})"
+        return saida
+    except Exception as e:  # qualquer outra coisa: segue sem IA
+        saida["motivo"] = f"erro inesperado na IA ({type(e).__name__}: {e})"
+        return saida
+
+    if not isinstance(dados, dict):
+        saida["motivo"] = "JSON da IA não é um objeto"
+        return saida
+    validados, descartados = validar_resposta(dados, paginas_texto)
+    saida.update(status_ia="ok", dados=validados, descartados=descartados,
+                 alertas_injecao=validados.get("alertas_injecao", []))
+    return saida

@@ -1,5 +1,15 @@
 {
   "_sobre": "Matriz sinal -> produto (Desafio 1). Cada sinal observado soma pontos de fit no produto. 'evidencia_minima' diz o que precisa ter sido observado no site. Os sinais NÃO comprovam necessidade real (ex.: ter carrinho não diz a taxa de abandono). Os pesos são hipóteses do time.",
+  "limiares": {
+    "ticket_alto_mediana": 500,
+    "ticket_baixo_medio_mediana_max": 300,
+    "parcelamento_longo_min": 10,
+    "catalogo_grande_min": 100,
+    "prazo_entrega_longo_dias": 15,
+    "loja_nova_meses": 24,
+    "pontos_minimos_para_fit": 2,
+    "_sobre": "Produto conta como 'com fit' (régua fit_portfolio) se somar pelo menos pontos_minimos_para_fit."
+  },
   "produtos": [
     {"id": "pagamentos", "nome": "Pagamentos (cartão, Pix e boleto)",
      "sinais": {"vende_online": 3, "plataforma_integravel": 1},
