@@ -152,8 +152,8 @@
             <span class="px-gutter-md text-label-sm text-ink-subtle mb-gutter-xs">Ferramentas</span>
             <button type="button" data-nav="metodo" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
               <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
-              <span class="material-symbols-outlined text-title-md" aria-hidden="true">diamond</span>
-              <span>Método e fontes</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">balance</span>
+              <span>Critérios e pesos</span>
             </button>
             <button type="button" data-nav="configuracoes" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
               <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
@@ -524,22 +524,18 @@
             </section>
 
             <!-- ============================================================ -->
-            <!-- VIEW 5: MÉTODO E FONTES                                      -->
+            <!-- VIEW 5: CRITÉRIOS E PESOS                                    -->
             <!-- ============================================================ -->
             <section id="view-metodo" class="hidden flex flex-col gap-gutter-lg max-w-5xl">
               <div class="flex flex-col gap-gutter-xs">
-                <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary">Método e fontes</h1>
-                <p class="text-body-md text-ink-secondary">Pipeline híbrido: a IA extrai sinais com citação conferida e regras determinísticas calculam notas, risco, squad e fila.</p>
+                <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary">Critérios e pesos</h1>
+                <p class="text-body-md text-ink-secondary">Como cada nota é calculada. Todos os valores vêm dos arquivos de configuração do sistema.</p>
               </div>
 
-              <div class="inline-flex items-center rounded-full bg-surface-muted p-gutter-xs gap-gutter-xs self-start" role="tablist" aria-label="Documentação do método">
-                <button type="button" role="tab" data-doc-tab="metodo" aria-selected="true" class="doc-tab-btn rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-md">Método</button>
-                <button type="button" role="tab" data-doc-tab="fontes" aria-selected="false" class="doc-tab-btn rounded-full text-ink-secondary px-gutter-md py-gutter-xs font-label text-label-md hover:text-ink-primary">Fontes de dados</button>
-                <button type="button" role="tab" data-doc-tab="regras" aria-selected="false" class="doc-tab-btn rounded-full text-ink-secondary px-gutter-md py-gutter-xs font-label text-label-md hover:text-ink-primary">Regras e pesos</button>
-              </div>
-
-              <div id="doc-content-panel" class="bg-surface rounded-lg p-gutter-xl doc-prose overflow-x-auto">
-                <p class="text-ink-muted">Carregando documentação…</p>
+              <div id="doc-content-panel" class="flex flex-col gap-gutter-lg">
+                <div class="bg-surface rounded-lg p-gutter-xl">
+                  <p class="text-body-sm text-ink-muted">Carregando critérios e pesos…</p>
+                </div>
               </div>
             </section>
 

@@ -249,7 +249,7 @@
     tabela: 'Análise: Tabela — Raio-X 360',
     fila: 'Fila de Prospecção — Raio-X 360',
     ranking: 'Leads x Produtos — Raio-X 360',
-    metodo: 'Método e Fontes — Raio-X 360',
+    metodo: 'Critérios e Pesos — Raio-X 360',
     configuracoes: 'Configurações — Raio-X 360',
   };
 
@@ -2071,78 +2071,8 @@
   }
 
   // -------------------------------------------------------------------------
-  // Renderização: VIEW 5 — MÉTODO E FONTES
+  // Renderização: VIEW 5 — CRITÉRIOS E PESOS (sem abas, lido de config/*.json)
   // -------------------------------------------------------------------------
-  function renderSimpleMarkdown(md) {
-    const lines = String(md || '').split(/\r?\n/);
-    const out = [];
-    let inList = false;
-    let inTable = false;
-    let tableHeadDone = false;
-
-    const inlineFmt = (s) => esc(s)
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*([^*]+)\*/g, '<em>$1</em>');
-
-    const closeOpen = () => {
-      if (inList) { out.push('</ul>'); inList = false; }
-      if (inTable) { out.push('</tbody></table></div>'); inTable = false; tableHeadDone = false; }
-    };
-
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const trim = line.trim();
-
-      if (!trim) {
-        closeOpen();
-        continue;
-      }
-
-      if (trim.startsWith('|') && trim.endsWith('|')) {
-        if (inList) { out.push('</ul>'); inList = false; }
-        const cells = trim.slice(1, -1).split('|').map((c) => c.trim());
-        if (cells.every((c) => /^[-:]+$/.test(c))) continue;
-        if (!inTable) {
-          inTable = true;
-          tableHeadDone = false;
-          out.push('<div class="overflow-x-auto"><table><thead><tr>');
-          out.push(cells.map((c) => `<th>${inlineFmt(c)}</th>`).join(''));
-          out.push('</tr></thead><tbody>');
-          tableHeadDone = true;
-        } else {
-          out.push('<tr>' + cells.map((c) => `<td>${inlineFmt(c)}</td>`).join('') + '</tr>');
-        }
-        continue;
-      }
-
-      if (inTable) {
-        out.push('</tbody></table></div>');
-        inTable = false;
-        tableHeadDone = false;
-      }
-
-      if (trim.startsWith('### ')) {
-        closeOpen();
-        out.push(`<h3>${inlineFmt(trim.slice(4))}</h3>`);
-      } else if (trim.startsWith('## ')) {
-        closeOpen();
-        out.push(`<h2>${inlineFmt(trim.slice(3))}</h2>`);
-      } else if (trim.startsWith('# ')) {
-        closeOpen();
-        out.push(`<h1>${inlineFmt(trim.slice(2))}</h1>`);
-      } else if (trim.startsWith('- ')) {
-        if (!inList) { out.push('<ul>'); inList = true; }
-        out.push(`<li>${inlineFmt(trim.slice(2))}</li>`);
-      } else {
-        closeOpen();
-        out.push(`<p>${inlineFmt(trim)}</p>`);
-      }
-    }
-    closeOpen();
-    return out.join('\n');
-  }
-
   async function loadDocs() {
     const panel = document.getElementById('doc-content-panel');
     try {
@@ -2150,70 +2080,131 @@
       state.docs = await resp.json();
       renderDocsPanel();
     } catch (err) {
-      if (panel) panel.innerHTML = `<p class="text-risk-blocked">Não foi possível carregar a documentação.</p>`;
+      if (panel) {
+        panel.innerHTML = `<div class="bg-surface rounded-lg p-gutter-xl"><p class="text-risk-blocked text-body-md">Não foi possível carregar os critérios e pesos.</p></div>`;
+      }
     }
+  }
+
+  function renderWeightsTable(title, rows) {
+    const total = rows.reduce((acc, r) => acc + (Number(r.peso) || 0), 0);
+    return `
+      <section class="bg-surface rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-ink-primary">${esc(title)}</h2>
+          <span class="text-label-sm text-ink-muted tabular-nums">Total ${esc(total)}%</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-border-subtle text-ink-muted font-label text-label-sm">
+                <th scope="col" class="py-gutter-sm pr-gutter-md font-medium w-[220px]">Critério</th>
+                <th scope="col" class="py-gutter-sm px-gutter-md font-medium w-[88px] text-right">Peso</th>
+                <th scope="col" class="py-gutter-sm pl-gutter-md font-medium">O que é analisado</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle text-body-sm">
+              ${rows.map((r) => `
+                <tr>
+                  <td class="py-gutter-sm pr-gutter-md font-medium text-ink-primary align-top">${esc(r.criterio)}</td>
+                  <td class="py-gutter-sm px-gutter-md font-semibold text-ink-primary tabular-nums text-right align-top whitespace-nowrap">${esc(r.peso)}%</td>
+                  <td class="py-gutter-sm pl-gutter-md text-ink-secondary align-top">${esc(r.analisado)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `;
   }
 
   function renderDocsPanel() {
     const panel = document.getElementById('doc-content-panel');
     if (!panel || !state.docs) return;
 
-    document.querySelectorAll('.doc-tab-btn').forEach((btn) => {
-      const active = btn.getAttribute('data-doc-tab') === state.docTab;
-      btn.setAttribute('aria-selected', active ? 'true' : 'false');
-      btn.classList.toggle('bg-primary', active);
-      btn.classList.toggle('text-on-primary', active);
-      btn.classList.toggle('text-ink-secondary', !active);
-    });
+    const cp = state.docs.criterios_pesos || {};
+    const potencial = cp.potencial || [];
+    const risco = cp.risco || [];
+    const squads = cp.squads || [];
+    const portfolio = cp.portfolio || [];
 
-    if (state.docTab === 'metodo') {
-      panel.innerHTML = renderSimpleMarkdown(state.docs.metodo_md);
-    } else if (state.docTab === 'fontes') {
-      panel.innerHTML = renderSimpleMarkdown(state.docs.fontes_md);
-    } else {
-      const cfgs = state.docs.configs || {};
-      const scoring = cfgs.scoring || {};
-      const squads = cfgs.squads || {};
-      const portfolio = cfgs.portfolio || {};
-      const potPesos = Object.entries(scoring.potencial?.criterios || {});
-      const risPesos = Object.entries(scoring.risco?.criterios || {});
-
-      panel.innerHTML = `
-        <h1>Regras de pontuação, squads e portfólio</h1>
-        <p>Toda regra de negócio é lida diretamente de <code>config/*.json</code>. Critério sem dado permanece <code>desconhecido</code> (nunca zero).</p>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg my-gutter-md">
-          <div>
-            <h2>Pesos de Potencial</h2>
-            <table>
-              <thead><tr><th>Critério</th><th>Peso</th></tr></thead>
-              <tbody>
-                ${potPesos.map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td class="tabular-nums font-medium">${esc(v.peso ?? v)}%</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-          <div>
-            <h2>Pesos de Risco</h2>
-            <table>
-              <thead><tr><th>Critério</th><th>Peso</th></tr></thead>
-              <tbody>
-                ${risPesos.map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td class="tabular-nums font-medium">${esc(v.peso ?? v)}%</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
+    const squadsHtml = `
+      <section class="bg-surface rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-ink-primary">Squads</h2>
+          <span class="text-label-sm text-ink-muted">Avaliados nesta ordem; vale a primeira regra atendida</span>
         </div>
-        <h2>Árvore de roteamento de Squads</h2>
-        <table>
-          <thead><tr><th>Ordem</th><th>Squad</th><th>Condição</th></tr></thead>
-          <tbody>
-            ${(squads.arvore || []).map((a) => `<tr><td class="tabular-nums">${esc(a.ordem)}</td><td><strong>${esc(a.squad)}</strong></td><td>${esc(a.condicao)}</td></tr>`).join('')}
-          </tbody>
-        </table>
-        <h2>Portfólio Appmax mapeado (${(portfolio.produtos || []).length} produtos)</h2>
-        <ul>
-          ${(portfolio.produtos || []).map((p) => `<li><strong>${esc(p.nome)}</strong> — ${esc(p.descricao || p.limitacao || '')}</li>`).join('')}
-        </ul>
-      `;
-    }
+        <ol class="divide-y divide-border-subtle">
+          ${squads.map((s) => {
+            const sm = SQUAD_META[s.squad] || SQUAD_META['Long tail'];
+            return `
+              <li class="py-gutter-md first:pt-0 last:pb-0 grid grid-cols-1 sm:grid-cols-[36px_130px_1fr] items-start gap-gutter-md">
+                <span class="font-headline text-headline-sm text-ink-muted tabular-nums">${esc(s.ordem)}º</span>
+                <div>
+                  <span class="inline-flex items-center gap-gutter-xs rounded-full ${sm.bg} ${sm.text} px-gutter-md py-gutter-xs font-label text-label-sm whitespace-nowrap">
+                    <span class="font-semibold">${esc(sm.letter)}</span>
+                    <span>${esc(s.squad)}</span>
+                  </span>
+                </div>
+                <p class="text-body-sm text-ink-secondary pt-0.5">${esc(s.regra)}</p>
+              </li>
+            `;
+          }).join('')}
+        </ol>
+      </section>
+    `;
+
+    const portfolioHtml = `
+      <section class="bg-surface rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-ink-primary">Portfólio</h2>
+          <span class="text-label-sm text-ink-muted tabular-nums">${portfolio.length} produtos</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-border-subtle text-ink-muted font-label text-label-sm">
+                <th scope="col" class="py-gutter-sm pr-gutter-md font-medium w-[230px]">Produto</th>
+                <th scope="col" class="py-gutter-sm px-gutter-md font-medium">Sinais que somam pontos</th>
+                <th scope="col" class="py-gutter-sm pl-gutter-md font-medium w-[260px]">Limitação</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle text-body-sm">
+              ${portfolio.map((p) => {
+                const sigChips = (p.sinais || []).map((sg) => `
+                  <span class="inline-flex items-center gap-1 rounded-full bg-surface-muted text-on-surface-muted px-gutter-sm py-0.5 font-label text-label-sm">
+                    <span>${esc(sg.rotulo)}</span>
+                    <span class="text-ink-muted tabular-nums">+${esc(sg.pontos)}</span>
+                  </span>
+                `).join('');
+                return `
+                  <tr>
+                    <td class="py-gutter-md pr-gutter-md font-medium text-ink-primary align-top">${esc(p.produto)}</td>
+                    <td class="py-gutter-md px-gutter-md align-top">
+                      <div class="flex flex-wrap gap-gutter-xs">${sigChips}</div>
+                    </td>
+                    <td class="py-gutter-md pl-gutter-md text-ink-muted align-top">${esc(p.limitacao)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `;
+
+    panel.innerHTML = `
+      <p class="text-body-md text-ink-secondary">
+        Cada critério recebe nível de 0 a 5. Dado ausente é tratado como desconhecido, não como zero.
+      </p>
+      ${renderWeightsTable('Pesos de Potencial', potencial)}
+      ${renderWeightsTable('Pesos de Risco', risco)}
+      ${squadsHtml}
+      ${portfolioHtml}
+      <p class="text-label-sm text-ink-subtle pt-gutter-xs">
+        Fonte: config/scoring.json, config/squads.json, config/portfolio.json
+      </p>
+    `;
   }
 
   // -------------------------------------------------------------------------

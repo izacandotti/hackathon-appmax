@@ -1219,18 +1219,137 @@ async def api_lead_apresentacao(request: Request) -> JSONResponse:
     return JSONResponse(apresentacao.modelo_painel(alvo))
 
 
+_ROTULOS_CRITERIOS_UI: dict[str, str] = {
+    "maturidade_ecommerce": "Maturidade do e-commerce",
+    "fit_portfolio": "Fit com o portfólio",
+    "porte_presenca": "Porte e presença digital",
+    "oportunidades_melhoria": "Oportunidades de melhoria",
+    "identificacao_empresarial": "Identificação empresarial",
+    "politica_produtos": "Política de produtos",
+    "reputacao": "Reputação",
+    "transparencia_empresarial": "Transparência empresarial",
+    "seguranca_confiabilidade": "Segurança e confiabilidade",
+    "atividade_suspeita": "Atividade suspeita",
+}
+
+_DESCRICAO_CRITERIO_UI: dict[str, str] = {
+    "maturidade_ecommerce": "Plataforma de e-commerce, carrinho/checkout, meios de pagamento e políticas visíveis.",
+    "fit_portfolio": "Quantidade de produtos do portfólio Appmax com sinais correspondentes no site.",
+    "porte_presenca": "Tamanho do catálogo, redes sociais ativas, porte do CNPJ e lojas físicas.",
+    "oportunidades_melhoria": "Lacunas observáveis que produtos Appmax resolvem (sem Pix, boleto, cashback, recorrência).",
+    "identificacao_empresarial": "CNPJ no site, situação ativa na base pública e compatibilidade com a marca.",
+    "politica_produtos": "Enquadramento do catálogo na política da Appmax (permitido, zona cinzenta, restrito ou proibido).",
+    "reputacao": "Índices de solução e reclamações em fontes externas (Consumidor.gov, Reclame Aqui e Procon-SP).",
+    "transparencia_empresarial": "Situação cadastral do CNPJ, aderência da razão social à marca e políticas de troca/privacidade.",
+    "seguranca_confiabilidade": "Uso de HTTPS, idade do domínio e verificação de ameaças (Safe Browsing).",
+    "atividade_suspeita": "Sinais de preço irreal, promessas impossíveis, urgência falsa ou uso indevido do nome Appmax.",
+}
+
+
+def _rotulo_pt(chave: str) -> str:
+    if chave in _ROTULOS_CRITERIOS_UI:
+        return _ROTULOS_CRITERIOS_UI[chave]
+    txt = apresentacao.ROTULOS.get(chave) or apresentacao.rotulo(chave)
+    return txt[0].upper() + txt[1:] if txt else chave
+
+
+def _resumo_regra_squad(regra: dict[str, Any], limiares: dict[str, Any]) -> str:
+    """Traduz uma entrada de config/squads.json -> arvore para uma frase clara usando os limiares do JSON."""
+    sq = str(regra.get("squad") or "").strip()
+    low = sq.lower()
+    if low == "digital":
+        return "Produto digital (curso, mentoria, e-book ou infoproduto) ou planos, clube e assinatura como oferta principal."
+    if low == "enterprise":
+        plats = ", ".join(limiares.get("plataformas_robustas") or ["VTEX", "Magento"])
+        cat_min = f"{int(limiares.get('catalogo_enterprise_min', 2000)):,}".replace(",", ".")
+        return (
+            f"Pelo menos 2 sinais entre plataforma robusta ({plats}), catálogo acima de {cat_min} produtos, "
+            "marketplace, porte CNPJ 'Demais' ou presença em lojas físicas."
+        )
+    if low == "growth":
+        plats = ", ".join(limiares.get("plataformas_profissionais") or ["Shopify", "Nuvemshop", "Tray"])
+        faixa = limiares.get("catalogo_growth") or [100, 2000]
+        c_min = f"{int(faixa[0]):,}".replace(",", ".")
+        c_max = f"{int(faixa[1]):,}".replace(",", ".")
+        anos = max(1, round(int(limiares.get("idade_dominio_growth_meses", 24)) / 12))
+        return (
+            f"Pelo menos 2 sinais entre plataforma profissional ({plats}), catálogo de {c_min} a {c_max} produtos, "
+            f"cartão + Pix + boleto, redes sociais ativas ou domínio com mais de {anos} anos."
+        )
+    return "Quando nenhuma das regras anteriores se aplica; com pouca cobertura de dados, entra como provisório."
+
+
+def _resumo_criterio_regua(chave: str, cfg_criterio: dict[str, Any]) -> str:
+    """Retorna frase curta de 'O que é analisado' a partir da definição em scoring.json."""
+    if chave in _DESCRICAO_CRITERIO_UI:
+        return _DESCRICAO_CRITERIO_UI[chave]
+    regua = cfg_criterio.get("regua") or {}
+    partes = [str(v).strip() for v in regua.values() if str(v).strip()]
+    return partes[-1] if partes else "Avaliado na régua de 0 a 5."
+
+
 async def api_docs(_request: Request) -> JSONResponse:
-    metodo_md = (PASTA_DOCS / "metodo.md").read_text(encoding="utf-8") if (PASTA_DOCS / "metodo.md").exists() else ""
-    fontes_md = (PASTA_DOCS / "fontes.md").read_text(encoding="utf-8") if (PASTA_DOCS / "fontes.md").exists() else ""
-    configs = {}
+    configs: dict[str, Any] = {}
     for nome in ("scoring", "squads", "portfolio", "policies"):
         arq = PASTA_CONFIG / f"{nome}.json"
         if arq.exists():
             configs[nome] = json.loads(arq.read_text(encoding="utf-8"))
+
+    sc = configs.get("scoring") or {}
+    sq = configs.get("squads") or {}
+    pf = configs.get("portfolio") or {}
+
+    potencial = [
+        {
+            "chave": k,
+            "criterio": _rotulo_pt(k),
+            "peso": v.get("peso") if isinstance(v, dict) else v,
+            "analisado": _resumo_criterio_regua(k, v if isinstance(v, dict) else {}),
+        }
+        for k, v in (sc.get("potencial", {}).get("criterios") or {}).items()
+    ]
+    risco = [
+        {
+            "chave": k,
+            "criterio": _rotulo_pt(k),
+            "peso": v.get("peso") if isinstance(v, dict) else v,
+            "analisado": _resumo_criterio_regua(k, v if isinstance(v, dict) else {}),
+        }
+        for k, v in (sc.get("risco", {}).get("criterios") or {}).items()
+    ]
+
+    lim_sq = sq.get("limiares") or {}
+    arvore_sq = sorted(sq.get("arvore") or [], key=lambda x: int(x.get("ordem") or 99))
+    squads_lista = [
+        {
+            "ordem": a.get("ordem"),
+            "squad": a.get("squad"),
+            "regra": _resumo_regra_squad(a, lim_sq),
+        }
+        for a in arvore_sq
+    ]
+
+    portfolio_lista = [
+        {
+            "id": p.get("id"),
+            "produto": p.get("nome"),
+            "sinais": [
+                {"rotulo": _rotulo_pt(sk), "pontos": sp}
+                for sk, sp in (p.get("sinais") or {}).items()
+            ],
+            "limitacao": p.get("limitacao") or "",
+        }
+        for p in (pf.get("produtos") or [])
+    ]
+
     return JSONResponse({
-        "metodo_md": metodo_md,
-        "fontes_md": fontes_md,
         "configs": configs,
+        "criterios_pesos": {
+            "potencial": potencial,
+            "risco": risco,
+            "squads": squads_lista,
+            "portfolio": portfolio_lista,
+        },
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     })
 
