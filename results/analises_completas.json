@@ -5,12 +5,14 @@
     "url_normalizada": "https://www.sallve.com.br/",
     "status": "ok",
     "motivo_erro": "",
-    "segmento": "Dermocosméticos e skincare (marca nativa digital, venda direta ao consumidor)",
+    "segmento": "Dermocosméticos / skincare (marca nativa digital)",
     "potencial": 78,
     "risco": 0,
     "cobertura": 0.88,
     "confianca": "alta",
     "nivel_risco": "ok",
+    "politica_achados": "",
+    "politica_evidencias": "",
     "squad": "Enterprise",
     "justificativa_squad": "Regra 2 (Enterprise, ≥2 sinais): porte CNPJ 'DEMAIS' — \"SALLVE COMERCIO DE COSMETICOS LTDA. (fantasia: -) | Situação: ATIVA | Porte: DEM\" [BrasilAPI CNPJ: https://brasilapi.com.br/api/cnpj/v1/32124385000195]; lojas físicas/presença declarada — \"corpo rosto olhos lábios corpo ver todos ver todos ofertas encontre uma loja com\" [site: https://www.sallve.com.br/]. Sinais growth: plataforma profissional: Shopify — \"marcador no HTML: …el='preconnect' href='https://cdn.shopify.com' crossorigin> <\" [site: https://www.sallve.com.br/]; redes sociais linkadas: facebook, instagram, pinterest, tiktok, twitter — \"link: https://twitter.com/sallve\" [site: https://www.sallve.com.br/]; domínio com 91 meses — \"captura mais antiga no Wayback Machine: 2019-05-03 (RDAP indisponível) (~91 mese\" [Wayback Machine: https://web.archive.org/cdx/search/cdx?url=sallve.com.br&output=json&fl=timestamp&limit=1].",
     "produtos_ordenados": [
@@ -29,7 +31,7 @@
         "id": "store_credits",
         "pontos": 4,
         "sinais": [
-          "produto_recompra (+2): \"Criada em 2019, a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]",
+          "produto_recompra (+2): \"a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]",
           "ticket_baixo_medio (+1): \"Creme Retexturizador Noturno R$ 109,90 comprar NOVO Reparador Pró-Ba\" [site: https://www.sallve.com.br/]",
           "sem_programa_fidelidade (+1): \"nenhuma menção a cashback/fidelidade no texto coletado\" [site: https://www.sallve.com.br/]"
         ],
@@ -86,7 +88,7 @@
         "id": "assinaturas",
         "pontos": 1,
         "sinais": [
-          "produto_recompra (+1): \"Criada em 2019, a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]"
+          "produto_recompra (+1): \"a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]"
         ],
         "limitacao": "Recorrência potencial não é recorrência atual."
       },
@@ -119,32 +121,27 @@
       {
         "ponto": "Parcelamento em até 6x: dúvidas sobre juros/limite e recusas no cartão",
         "tipo": "hipotese",
-        "evidencia": "\"R$ 79,90 ou 6x R$ 13,31 comprar\" (https://www.sallve.com.br/)"
+        "evidencia": "\"R$ 109,90 ou 6x R$ 18,31 comprar\" (https://www.sallve.com.br/)"
       },
       {
-        "ponto": "Dúvida esperada: Rastreio de pedido — O site oferece link dedicado de rastreio, o que indica demanda recorrente.",
+        "ponto": "Dúvida esperada: Rastreio e prazo de entrega — Há link de rastreio, mas o prazo de entrega não aparece no conteúdo analisado.",
         "tipo": "hipotese",
         "evidencia": "\"rastreio de pedido onde está meu pedido?\" (https://www.sallve.com.br/)"
       },
       {
-        "ponto": "Dúvida esperada: Troca e devolução — Há política e página de devolução próprias, tema comum em e-commerce de cosméticos.",
+        "ponto": "Dúvida esperada: Trocas e devoluções — Loja de cosméticos recebe dúvidas sobre devolução de produtos abertos ou com reação.",
         "tipo": "hipotese",
-        "evidencia": "\"resenhas devolução loja pinheiros onde encontrar distribuidores lojas oficiais\" (https://www.sallve.com.br/)"
+        "evidencia": "\"política de devolução\" (https://www.sallve.com.br/)"
       },
       {
-        "ponto": "Dúvida esperada: Cupons, frete grátis e mimos — Há regras condicionais de cupom, frete e brindes por valor mínimo, que geram dúvidas.",
+        "ponto": "Dúvida esperada: Cupons e brindes (mimos) — Regras de cupom e mimos por faixa de valor podem gerar dúvidas no checkout.",
         "tipo": "hipotese",
-        "evidencia": "\"BEMVINDO10: cupom 10% OFF na 1ª compra acima de R$139 ✨ GANHE ATÉ 2 MIMOS\" (https://www.sallve.com.br/)"
+        "evidencia": "\"BEMVINDO10: cupom 10% OFF na 1ª compra acima de R$139\" (https://www.sallve.com.br/)"
       },
       {
-        "ponto": "Dúvida esperada: Escolha de produto/rotina para o tipo de pele — O site oferece ajuda para montar a rotina, indicando dúvidas frequentes sobre indicação de uso.",
+        "ponto": "Dúvida esperada: Indicação de produto para o tipo de pele — Cliente pode ter dúvidas sobre qual rotina ou produto usar.",
         "tipo": "hipotese",
         "evidencia": "\"escute sua pele, tire suas dúvidas e receba ajuda para montar a rotina ideal\" (https://www.sallve.com.br/)"
-      },
-      {
-        "ponto": "Dúvida esperada: Onde comprar / revendedores oficiais — A marca vende em site, farmácias, quiosques e marketplaces, o que pode gerar dúvidas sobre autenticidade.",
-        "tipo": "hipotese",
-        "evidencia": "\"estamos em milhares de farmácias espalhadas por todo o Brasil, além de quiosques em shoppings centers e marketplaces ren\" (https://www.sallve.com.br/)"
       }
     ],
     "alertas": [],
@@ -201,109 +198,109 @@
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "marcador no HTML: …el='preconnect' href='https://cdn.shopify.com' crossorigin> <link rel='preco…",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "Pular para o conteúdo seu carrinho 0 itens ops! seu carrinho ainda está vazio vem cá descobrir",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "e a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosméticos n",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "R$99 Atendimento chame a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosmé",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "regras",
         "url": "config/portfolio.json",
         "trecho": "vende_online (+3): \"Pular para o conteúdo seu carrinho 0 itens ops! seu carrinho ainda está vazio vem cá desco\" [site: https://www.sallve.com.br/]",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "regras",
         "url": "config/portfolio.json",
-        "trecho": "produto_recompra (+2): \"Criada em 2019, a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]",
-        "data": "2026-12-05T15:21:06+00:00"
+        "trecho": "produto_recompra (+2): \"a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]",
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "regras",
         "url": "config/portfolio.json",
         "trecho": "aceita_cartao (+2): \"e a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve\" [site: https://www.sallve.com.br/]",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "26 links de produto distintos nesta página (ex.: https://www.sallve.com.br/products/bastao-antiatrito)",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link: https://twitter.com/sallve",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link: https://www.facebook.com/sallve",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link: https://br.pinterest.com/sallvebeauty/",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "- São Paulo/SP - CEP: 05414-012. CNPJ: 32.124.385/0001-95 você ganhou um mimo! confirmar mimo não",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "BrasilAPI CNPJ",
         "url": "https://brasilapi.com.br/api/cnpj/v1/32124385000195",
         "trecho": "SALLVE COMERCIO DE COSMETICOS LTDA. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2018-11-28",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link 'devolução': /pages/devolucao",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "link 'termos de uso': /policies/terms-of-service",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "site (extraído pela IA)",
-        "url": "https://www.sallve.com.br/pages/sobre",
-        "trecho": "Criada em 2019, a Sallve é uma marca de dermocosméticos nativa digital.",
-        "data": "2026-12-05T15:21:08+00:00"
+        "url": "https://www.sallve.com.br/",
+        "trecho": "firmador pró-colágeno R$ 109,90 ou 6x R$ 18,31 comprar",
+        "data": "2026-12-05T16:22:24+00:00"
       },
       {
         "fonte": "site",
         "url": "https://www.sallve.com.br/",
         "trecho": "URL final: https://www.sallve.com.br/",
-        "data": "2026-12-05T15:21:06+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       },
       {
         "fonte": "Wayback Machine",
         "url": "https://web.archive.org/cdx/search/cdx?url=sallve.com.br&output=json&fl=timestamp&limit=1",
         "trecho": "captura mais antiga no Wayback Machine: 2019-05-03 (RDAP indisponível) (~91 meses)",
-        "data": "2026-12-05T15:21:07+00:00"
+        "data": "2026-12-05T16:24:36+00:00"
       }
     ],
     "limitacoes": [
@@ -311,14 +308,14 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/sallve/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Empresa 'SALLVE' sem reclamações finalizadas no Consumidor.gov.br",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
-      "Citação da IA descartada (não existe no texto coletado): publico_alvo: trecho não encontrado no site ('a Sallve entende as principais necessidades da pele brasileira e desenvolve fórm')",
-      "Palavras candidatas da política encontradas, mas a IA classificou como permitido: 'colágeno' (suplementos_nutraceuticos)",
+      "Citação da IA descartada (não existe no texto coletado): faixa_preco: trecho não encontrado no site ('Valores já detectados por regra; na página aparecem de R$ 39,90 (hidratante anti')",
+      "A palavra 'colágeno' foi checada e não indica suplemento proibido.",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
     "posicao_fila": 1,
-    "versao_prompt": "extracao-683eeaba",
-    "data_analise": "2026-12-05T15:21:06+00:00",
+    "versao_prompt": "extracao-d6f3fe86",
+    "data_analise": "2026-12-05T16:24:36+00:00",
     "dominio": "sallve.com.br",
     "criterios": {
       "potencial": {
@@ -330,25 +327,25 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "marcador no HTML: …el='preconnect' href='https://cdn.shopify.com' crossorigin> <link rel='preco…",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "Pular para o conteúdo seu carrinho 0 itens ops! seu carrinho ainda está vazio vem cá descobrir",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "e a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosméticos n",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "R$99 Atendimento chame a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosmé",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             }
           ]
         },
@@ -365,7 +362,7 @@
             {
               "fonte": "regras",
               "url": "config/portfolio.json",
-              "trecho": "produto_recompra (+2): \"Criada em 2019, a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]",
+              "trecho": "produto_recompra (+2): \"a Sallve é uma marca de dermocosméticos nativa digital.\" [site (extraído pela IA): https://www.sallve.com.br/pages/sobre]",
               "data": ""
             },
             {
@@ -384,25 +381,25 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "26 links de produto distintos nesta página (ex.: https://www.sallve.com.br/products/bastao-antiatrito)",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link: https://twitter.com/sallve",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link: https://www.facebook.com/sallve",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link: https://br.pinterest.com/sallvebeauty/",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             }
           ]
         },
@@ -414,7 +411,7 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "e a gente no WhatsApp Pagamento seguro cartão de crédito ou Pix O que é a Sallve? A Sallve é uma marca de dermocosméticos n",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             }
           ]
         },
@@ -426,13 +423,13 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "- São Paulo/SP - CEP: 05414-012. CNPJ: 32.124.385/0001-95 você ganhou um mimo! confirmar mimo não",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "BrasilAPI CNPJ",
               "url": "https://brasilapi.com.br/api/cnpj/v1/32124385000195",
               "trecho": "SALLVE COMERCIO DE COSMETICOS LTDA. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2018-11-28",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             }
           ]
         }
@@ -446,25 +443,25 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "- São Paulo/SP - CEP: 05414-012. CNPJ: 32.124.385/0001-95 você ganhou um mimo! confirmar mimo não",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "BrasilAPI CNPJ",
               "url": "https://brasilapi.com.br/api/cnpj/v1/32124385000195",
               "trecho": "SALLVE COMERCIO DE COSMETICOS LTDA. (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2018-11-28",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link 'devolução': /pages/devolucao",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "link 'termos de uso': /policies/terms-of-service",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             }
           ]
         },
@@ -474,9 +471,9 @@
           "evidencias": [
             {
               "fonte": "site (extraído pela IA)",
-              "url": "https://www.sallve.com.br/pages/sobre",
-              "trecho": "Criada em 2019, a Sallve é uma marca de dermocosméticos nativa digital.",
-              "data": "2026-12-05T15:21:08+00:00"
+              "url": "https://www.sallve.com.br/",
+              "trecho": "firmador pró-colágeno R$ 109,90 ou 6x R$ 18,31 comprar",
+              "data": "2026-12-05T16:22:24+00:00"
             }
           ]
         },
@@ -493,13 +490,13 @@
               "fonte": "site",
               "url": "https://www.sallve.com.br/",
               "trecho": "URL final: https://www.sallve.com.br/",
-              "data": "2026-12-05T15:21:06+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             },
             {
               "fonte": "Wayback Machine",
               "url": "https://web.archive.org/cdx/search/cdx?url=sallve.com.br&output=json&fl=timestamp&limit=1",
               "trecho": "captura mais antiga no Wayback Machine: 2019-05-03 (RDAP indisponível) (~91 meses)",
-              "data": "2026-12-05T15:21:07+00:00"
+              "data": "2026-12-05T16:24:36+00:00"
             }
           ]
         },
@@ -563,51 +560,50 @@
       "telefone_endereco": true,
       "email": true,
       "nome_loja": "Sallve",
-      "segmento": "Dermocosméticos e skincare (marca nativa digital, venda direta ao consumidor)",
+      "segmento": "Dermocosméticos / skincare (marca nativa digital)",
       "categorias": [
         "limpeza, tônicos e esfoliação",
-        "tratamento e séruns",
+        "séruns",
         "hidratação e cremes",
-        "proteção solar e antiatrito",
+        "proteção solar",
+        "antiatrito",
         "kits",
+        "olhos",
         "lábios",
         "corpo"
       ],
       "fisico_digital": "fisico",
+      "publico_alvo": "Consumidores de skincare com pele brasileira, de vários tipos e idades (hipótese interpretativa)",
       "parcelamento_max": 6,
       "categoria_risco": {
         "valor": "permitido",
-        "id_politica": null
+        "id_politica": null,
+        "vende": "nao",
+        "item_isolado": null
       },
       "duvidas_suporte": [
         {
-          "tema": "Rastreio de pedido",
-          "por_que": "O site oferece link dedicado de rastreio, o que indica demanda recorrente.",
+          "tema": "Rastreio e prazo de entrega",
+          "por_que": "Há link de rastreio, mas o prazo de entrega não aparece no conteúdo analisado.",
           "evidencia": "rastreio de pedido onde está meu pedido?",
           "url": "https://www.sallve.com.br/"
         },
         {
-          "tema": "Troca e devolução",
-          "por_que": "Há política e página de devolução próprias, tema comum em e-commerce de cosméticos.",
-          "evidencia": "resenhas devolução loja pinheiros onde encontrar distribuidores lojas oficiais",
+          "tema": "Trocas e devoluções",
+          "por_que": "Loja de cosméticos recebe dúvidas sobre devolução de produtos abertos ou com reação.",
+          "evidencia": "política de devolução",
           "url": "https://www.sallve.com.br/"
         },
         {
-          "tema": "Cupons, frete grátis e mimos",
-          "por_que": "Há regras condicionais de cupom, frete e brindes por valor mínimo, que geram dúvidas.",
-          "evidencia": "BEMVINDO10: cupom 10% OFF na 1ª compra acima de R$139 ✨ GANHE ATÉ 2 MIMOS",
+          "tema": "Cupons e brindes (mimos)",
+          "por_que": "Regras de cupom e mimos por faixa de valor podem gerar dúvidas no checkout.",
+          "evidencia": "BEMVINDO10: cupom 10% OFF na 1ª compra acima de R$139",
           "url": "https://www.sallve.com.br/"
         },
         {
-          "tema": "Escolha de produto/rotina para o tipo de pele",
-          "por_que": "O site oferece ajuda para montar a rotina, indicando dúvidas frequentes sobre indicação de uso.",
+          "tema": "Indicação de produto para o tipo de pele",
+          "por_que": "Cliente pode ter dúvidas sobre qual rotina ou produto usar.",
           "evidencia": "escute sua pele, tire suas dúvidas e receba ajuda para montar a rotina ideal",
-          "url": "https://www.sallve.com.br/"
-        },
-        {
-          "tema": "Onde comprar / revendedores oficiais",
-          "por_que": "A marca vende em site, farmácias, quiosques e marketplaces, o que pode gerar dúvidas sobre autenticidade.",
-          "evidencia": "estamos em milhares de farmácias espalhadas por todo o Brasil, além de quiosques em shoppings centers e marketplaces renomados",
           "url": "https://www.sallve.com.br/"
         }
       ],
@@ -1324,7 +1320,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 74.1
+    "prioridade": 74.1,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "5",
@@ -1998,7 +1996,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 74.1
+    "prioridade": 74.1,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "13",
@@ -2654,7 +2654,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 70.0
+    "prioridade": 70.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "36",
@@ -3309,7 +3311,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 70.0
+    "prioridade": 70.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "9",
@@ -3955,7 +3959,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 69.0
+    "prioridade": 69.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "42",
@@ -4661,7 +4667,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 68.8
+    "prioridade": 68.8,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "62",
@@ -5251,7 +5259,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 68.4
+    "prioridade": 68.4,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "81",
@@ -5912,7 +5922,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 66.75
+    "prioridade": 66.75,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "70",
@@ -6586,7 +6598,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 64.38
+    "prioridade": 64.38,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "23",
@@ -7222,7 +7236,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 64.08
+    "prioridade": 64.08,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "75",
@@ -7872,7 +7888,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 62.3
+    "prioridade": 62.3,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "10",
@@ -8518,7 +8536,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 61.62
+    "prioridade": 61.62,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "24",
@@ -9192,7 +9212,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 61.62
+    "prioridade": 61.62,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "66",
@@ -9852,7 +9874,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 60.52
+    "prioridade": 60.52,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "11",
@@ -10463,7 +10487,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 60.04
+    "prioridade": 60.04,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "78",
@@ -11147,7 +11173,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 59.94
+    "prioridade": 59.94,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "65",
@@ -11747,7 +11775,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 59.16
+    "prioridade": 59.16,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "72",
@@ -12298,7 +12328,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 57.85
+    "prioridade": 57.85,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "61",
@@ -12866,7 +12898,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 57.0
+    "prioridade": 57.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "56",
@@ -13487,7 +13521,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 56.96
+    "prioridade": 56.96,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "44",
@@ -14156,7 +14192,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 56.7
+    "prioridade": 56.7,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "60",
@@ -14761,7 +14799,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 56.28
+    "prioridade": 56.28,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "76",
@@ -15378,7 +15418,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 56.09
+    "prioridade": 56.09,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "15",
@@ -16066,7 +16108,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 55.68
+    "prioridade": 55.68,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "100",
@@ -16857,7 +16901,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 54.12
+    "prioridade": 54.12,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "8",
@@ -17487,7 +17533,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 53.95
+    "prioridade": 53.95,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "47",
@@ -18182,7 +18230,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 53.94
+    "prioridade": 53.94,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "73",
@@ -18749,7 +18799,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 53.76
+    "prioridade": 53.76,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "32",
@@ -19395,7 +19447,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 53.28
+    "prioridade": 53.28,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "51",
@@ -20095,7 +20149,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 52.44
+    "prioridade": 52.44,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "40",
@@ -20812,7 +20868,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 51.24
+    "prioridade": 51.24,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "79",
@@ -21443,7 +21501,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 50.4
+    "prioridade": 50.4,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "54",
@@ -22159,7 +22219,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 49.14
+    "prioridade": 49.14,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "45",
@@ -22801,7 +22863,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 48.96
+    "prioridade": 48.96,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "34",
@@ -23472,7 +23536,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 48.8
+    "prioridade": 48.8,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "33",
@@ -24185,7 +24251,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 45.14
+    "prioridade": 45.14,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "68",
@@ -24820,7 +24888,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 44.73
+    "prioridade": 44.73,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "39",
@@ -25439,7 +25509,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 43.92
+    "prioridade": 43.92,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "64",
@@ -26115,7 +26187,9 @@
       }
     },
     "quadrante": "A",
-    "prioridade": 42.7
+    "prioridade": 42.7,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "53",
@@ -26845,7 +26919,9 @@
       }
     },
     "quadrante": "B",
-    "prioridade": 46.02
+    "prioridade": 46.02,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "80",
@@ -27558,7 +27634,9 @@
       }
     },
     "quadrante": "B",
-    "prioridade": 41.89
+    "prioridade": 41.89,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "74",
@@ -28222,7 +28300,9 @@
       }
     },
     "quadrante": "B",
-    "prioridade": 41.61
+    "prioridade": 41.61,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "71",
@@ -28871,7 +28951,9 @@
       }
     },
     "quadrante": "B",
-    "prioridade": 41.44
+    "prioridade": 41.44,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "2",
@@ -29487,7 +29569,9 @@
       }
     },
     "quadrante": "B",
-    "prioridade": 40.2
+    "prioridade": 40.2,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "82",
@@ -30028,7 +30112,9 @@
       }
     },
     "quadrante": "B",
-    "prioridade": 31.02
+    "prioridade": 31.02,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "31",
@@ -30688,7 +30774,9 @@
       }
     },
     "quadrante": "B",
-    "prioridade": 30.72
+    "prioridade": 30.72,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "14",
@@ -31259,7 +31347,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 57.0
+    "prioridade": 57.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "20",
@@ -31707,7 +31797,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 53.1
+    "prioridade": 53.1,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "38",
@@ -32307,7 +32399,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 51.3
+    "prioridade": 51.3,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "57",
@@ -32860,7 +32954,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 51.0
+    "prioridade": 51.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "17",
@@ -33422,7 +33518,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 48.06
+    "prioridade": 48.06,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "49",
@@ -33938,7 +34036,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 44.52
+    "prioridade": 44.52,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "67",
@@ -34481,7 +34581,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 42.34
+    "prioridade": 42.34,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "29",
@@ -34966,7 +35068,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 42.0
+    "prioridade": 42.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "30",
@@ -35443,7 +35547,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 41.87
+    "prioridade": 41.87,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "25",
@@ -36020,7 +36126,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 40.48
+    "prioridade": 40.48,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "18",
@@ -36538,7 +36646,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 39.16
+    "prioridade": 39.16,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "37",
@@ -37185,7 +37295,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 37.96
+    "prioridade": 37.96,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "46",
@@ -37742,7 +37854,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 37.13
+    "prioridade": 37.13,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "58",
@@ -38326,7 +38440,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 36.5
+    "prioridade": 36.5,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "35",
@@ -38905,7 +39021,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 34.84
+    "prioridade": 34.84,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "21",
@@ -39439,7 +39557,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 33.75
+    "prioridade": 33.75,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "3",
@@ -39912,7 +40032,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 28.34
+    "prioridade": 28.34,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "55",
@@ -40413,7 +40535,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 27.72
+    "prioridade": 27.72,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "48",
@@ -40751,7 +40875,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 26.7
+    "prioridade": 26.7,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "4",
@@ -41196,7 +41322,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 24.84
+    "prioridade": 24.84,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "7",
@@ -41667,7 +41795,9 @@
       }
     },
     "quadrante": "C",
-    "prioridade": 22.68
+    "prioridade": 22.68,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "91",
@@ -42058,7 +42188,9 @@
       }
     },
     "quadrante": "D",
-    "prioridade": 2.09
+    "prioridade": 2.09,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "16",
@@ -42378,7 +42510,9 @@
       }
     },
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "83",
@@ -42648,7 +42782,9 @@
       }
     },
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "1",
@@ -42826,7 +42962,9 @@
       }
     },
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "22",
@@ -43209,7 +43347,9 @@
       }
     },
     "quadrante": "D",
-    "prioridade": 3.46
+    "prioridade": 3.46,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "6",
@@ -43282,7 +43422,9 @@
     "data_analise": "2026-12-05T15:19:58+00:00",
     "dominio": "colcci.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "19",
@@ -43377,7 +43519,9 @@
     "data_analise": "2026-12-05T15:20:39+00:00",
     "dominio": "centauro.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "26",
@@ -43450,7 +43594,9 @@
     "data_analise": "2026-12-05T15:20:57+00:00",
     "dominio": "boticario.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "27",
@@ -43523,7 +43669,9 @@
     "data_analise": "2026-12-05T15:21:02+00:00",
     "dominio": "quemdisseberenice.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "41",
@@ -43611,7 +43759,9 @@
     "data_analise": "2026-12-05T15:21:41+00:00",
     "dominio": "petlove.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "43",
@@ -43684,7 +43834,9 @@
     "data_analise": "2026-12-05T15:21:52+00:00",
     "dominio": "pichau.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "50",
@@ -43757,7 +43909,9 @@
     "data_analise": "2026-12-05T15:22:11+00:00",
     "dominio": "nike.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "52",
@@ -43830,7 +43984,9 @@
     "data_analise": "2026-12-05T15:22:13+00:00",
     "dominio": "pbkids.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "59",
@@ -43903,7 +44059,9 @@
     "data_analise": "2026-12-05T15:22:39+00:00",
     "dominio": "mundoverde.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "63",
@@ -43991,7 +44149,9 @@
     "data_analise": "2026-12-05T15:22:46+00:00",
     "dominio": "decolar.com",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "69",
@@ -44064,7 +44224,9 @@
     "data_analise": "2026-12-05T15:23:06+00:00",
     "dominio": "blacklistloja.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "77",
@@ -44137,7 +44299,9 @@
     "data_analise": "2026-12-05T15:23:28+00:00",
     "dominio": "lustresgenesis.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "84",
@@ -44165,7 +44329,9 @@
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "85",
@@ -44193,7 +44359,9 @@
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "86",
@@ -44221,7 +44389,9 @@
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "87",
@@ -44249,7 +44419,9 @@
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "88",
@@ -44279,7 +44451,9 @@
     "dominio": "kabum.com.br",
     "nome_loja": "",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "89",
@@ -44309,7 +44483,9 @@
     "dominio": "petz.com.br",
     "nome_loja": "Petz",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "90",
@@ -44339,7 +44515,9 @@
     "dominio": "netshoes.com.br",
     "nome_loja": "Netshoes",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "92",
@@ -44430,7 +44608,9 @@
     "data_analise": "2026-12-05T15:23:58+00:00",
     "dominio": "123multiofertas.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "93",
@@ -44516,7 +44696,9 @@
     "data_analise": "2026-12-05T15:23:59+00:00",
     "dominio": "acessivelmodasbras.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "94",
@@ -44607,7 +44789,9 @@
     "data_analise": "2026-12-05T15:24:00+00:00",
     "dominio": "agachecomercial.net",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "95",
@@ -44698,7 +44882,9 @@
     "data_analise": "2026-12-05T15:24:02+00:00",
     "dominio": "cintosbyhi.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "96",
@@ -44789,7 +44975,9 @@
     "data_analise": "2026-12-05T15:24:06+00:00",
     "dominio": "gelniche.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "97",
@@ -44862,7 +45050,9 @@
     "data_analise": "2026-12-05T15:24:03+00:00",
     "dominio": "maximaeletrodomesticos.com.br",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "98",
@@ -44890,7 +45080,9 @@
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:03+00:00",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   },
   {
     "id": "99",
@@ -44918,6 +45110,8 @@
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:03+00:00",
     "quadrante": "D",
-    "prioridade": 0.0
+    "prioridade": 0.0,
+    "politica_achados": "",
+    "politica_evidencias": ""
   }
 ]

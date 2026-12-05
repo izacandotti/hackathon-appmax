@@ -38,6 +38,7 @@
     pendingUrls: [],   // string[]
     ranking: null,     // resposta de GET /api/ranking
     selectedProductId: null,
+    presentationCache: new Map(),
     docs: null,
     docTab: 'metodo',
     eventSource: null,
@@ -989,412 +990,511 @@
     }
   }
 
-  function renderFilaDetail(r, container) {
+  function renderProofChips(chips, extraDetail = '') {
+    const list = (chips || []).filter(Boolean);
+    if (list.length === 0 && !extraDetail) return '';
+    return list.map((ch) => {
+      const linkHtml = ch.url
+        ? `<a href="${esc(ch.url)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 text-ink-primary hover:text-ink-secondary">${esc(ch.url_curta || ch.nome)} ↗</a>`
+        : '';
+      const dtHtml = ch.data ? `<span class="text-ink-muted tabular-nums">· ${esc(ch.data)}</span>` : '';
+      return `
+        <details class="proof-chip">
+          <summary class="inline-flex items-center rounded-full bg-surface-muted text-ink-secondary hover:bg-primary hover:text-on-primary px-2 py-0.5 font-label text-[11px] leading-4 transition-colors duration-state-change">
+            ${esc(ch.nome)}
+          </summary>
+          <div class="proof-popover">
+            ${extraDetail ? `<p class="text-ink-primary mb-1">${esc(extraDetail)}</p>` : ''}
+            ${ch.trecho ? `<p class="italic text-ink-secondary">“${esc(ch.trecho)}”</p>` : ''}
+            ${linkHtml || dtHtml ? `<p class="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px]">${linkHtml} ${dtHtml}</p>` : ''}
+          </div>
+        </details>
+      `;
+    }).join(' ');
+  }
+
+  async function renderFilaDetail(r, container) {
     const sm = getSquadMeta(r);
-    const ok = r.status === 'ok';
-    const loja = displayStoreName(r);
-    const url = clickableUrl(r);
-    const dom = displayDomain(r);
-    const rm = riskMeta(r);
+    const key = itemKey(r);
+    container.className = `rounded-lg ${sm.bg} ${sm.text} p-gutter-lg xl:p-gutter-xl flex flex-col gap-gutter-lg`;
 
-    container.className = `rounded-lg ${sm.bg} ${sm.text} p-gutter-xl flex flex-col gap-gutter-lg`;
+    let model = state.presentationCache.get(key);
+    if (!model) {
+      try {
+        const params = new URLSearchParams({ id: String(r.id ?? ''), url_original: String(r.url_original ?? '') });
+        const resp = await fetch(`/api/lead/apresentacao?${params.toString()}`);
+        if (resp.ok) {
+          model = await resp.json();
+          state.presentationCache.set(key, model);
+        }
+      } catch (_) {}
+    }
 
-    const segText = ok && r.segmento && r.segmento !== 'desconhecido'
-      ? `${r.segmento} · ${dom}`
-      : `${statusLabelPt(r.status)} · ${dom}`;
+    // Se usuário trocou de loja enquanto o fetch estava em voo, ignora
+    if (state.selectedKey !== key) return;
+    if (!model) {
+      container.innerHTML = `<p class="text-body-md text-ink-secondary">Não foi possível montar a visualização deste lead.</p>`;
+      return;
+    }
 
+    const res = model.resumo;
     const idBadge = `id ${r.id ?? '—'} · #${r.posicao_fila ?? '—'} na fila`;
+    const url = safeHttpUrl(res.url || clickableUrl(r));
+    const dom = res.dominio || displayDomain(r);
+    const rep = (r.reputacao && typeof r.reputacao === 'object') ? r.reputacao : {};
+    const ra = rep.reclame_aqui || {};
 
-    // Produtos com fit
-    const produtos = r.produtos_ordenados || [];
-    const topProdsLine = produtos.length > 0
-      ? produtos.slice(0, 4).map((p, i) => `${i + 1}. ${esc(p.produto)}`).join(' · ')
-      : 'Nenhum produto com sinal de fit observado.';
+    // =====================================================================
+    // CASO 1: LEAD NÃO ANALISÁVEL (status != ok) — objetivo e em 1 frase
+    // =====================================================================
+    if (!model.analisavel) {
+      const canManual = r.status === 'bloqueado' || r.status === 'fora_do_ar';
+      const extrasHtml = (model.extras_externos || []).length > 0 ? `
+        <div class="rounded-lg bg-surface p-gutter-lg flex flex-col gap-gutter-xs">
+          <span class="text-label-sm uppercase tracking-[0.12em] text-ink-muted font-semibold">Dados externos coletados</span>
+          ${model.extras_externos.map((x) => `<p class="text-body-md text-ink-primary">${esc(x)}</p>`).join('')}
+        </div>
+      ` : '';
 
-    const allProdsDetailHtml = produtos.length > 0 ? `
-      <details class="mt-gutter-sm">
-        <summary class="cursor-pointer text-label-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary">
-          Ver todos os ${produtos.length} produtos com sinais e limitações
-        </summary>
-        <div class="mt-gutter-sm flex flex-col gap-gutter-sm">
-          ${produtos.map((p) => `
-            <div class="rounded-DEFAULT bg-surface/75 p-gutter-md text-body-sm">
-              <div class="flex items-baseline justify-between gap-gutter-sm">
-                <strong class="font-semibold text-ink-primary">${esc(p.produto)}</strong>
-                <span class="rounded-full bg-surface px-gutter-sm py-0.5 text-label-sm tabular-nums text-ink-secondary">+${esc(p.pontos)} pts</span>
+      const manualHtml = canManual ? `
+        <div class="rounded-lg bg-surface p-gutter-lg flex flex-col gap-gutter-md">
+          <div>
+            <h3 class="font-headline text-headline-sm text-ink-primary">Coleta manual assistida</h3>
+            <p class="text-body-sm text-ink-secondary mt-1">
+              Para analisar sem contornar o bloqueio: abra a loja pelo link acima, copie o texto visível (<kbd class="px-1.5 py-0.5 rounded bg-surface-muted text-label-sm">Cmd+A → Cmd+C</kbd>) e cole abaixo.
+            </p>
+          </div>
+          <form id="manual-collect-form" class="flex flex-col gap-gutter-sm">
+            <label for="manual-collect-text" class="visually-hidden">Texto ou HTML copiado do navegador</label>
+            <textarea id="manual-collect-text" rows="5" placeholder="Cole aqui o texto visível (ou código-fonte HTML) da loja aberta no navegador…" class="w-full rounded-DEFAULT bg-cream-ground border border-border-subtle p-gutter-md text-body-sm text-ink-primary placeholder:text-ink-muted focus:ring-2 focus:ring-primary"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-md text-body-sm text-ink-secondary">
+                <label class="inline-flex items-center gap-gutter-xs cursor-pointer">
+                  <input id="manual-use-ia" type="checkbox" ${state.settings.usar_ia ? 'checked' : ''} class="rounded border-ink-subtle text-primary focus:ring-primary">
+                  <span>Usar IA</span>
+                </label>
+                <label class="inline-flex items-center gap-gutter-xs cursor-pointer">
+                  <input id="manual-use-ext" type="checkbox" ${state.settings.usar_externas ? 'checked' : ''} class="rounded border-ink-subtle text-primary focus:ring-primary">
+                  <span>Fontes externas</span>
+                </label>
               </div>
-              ${(p.sinais || []).length ? `<p class="text-ink-secondary mt-1 break-words">${esc((p.sinais || []).join(' | '))}</p>` : ''}
-              ${p.limitacao ? `<p class="text-ink-muted text-label-sm mt-1">Limitação: ${esc(p.limitacao)}</p>` : ''}
+              <button id="manual-collect-submit" type="submit" class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-md hover:bg-ink-secondary transition-colors duration-state-change">
+                Analisar texto colado e atualizar fila
+              </button>
+            </div>
+            <p id="manual-collect-err" class="hidden text-body-sm text-risk-blocked"></p>
+          </form>
+        </div>
+      ` : '';
+
+      container.innerHTML = `
+        <header class="flex flex-wrap items-start justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              ${url
+                ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 decoration-ink-primary/40 hover:decoration-ink-primary">
+                     <h2 class="font-headline text-headline-lg text-ink-primary break-words">${esc(res.nome)} ↗</h2>
+                   </a>`
+                : `<h2 class="font-headline text-headline-lg text-ink-primary break-words">${esc(res.nome)}</h2>`}
+              <span class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm">${esc(statusLabelPt(r.status))}</span>
+            </div>
+            <p class="text-body-sm text-ink-secondary break-all">${esc(dom)}</p>
+          </div>
+          <span class="inline-flex items-center rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums shrink-0">
+            ${esc(idBadge)}
+          </span>
+        </header>
+
+        <div class="rounded-lg bg-surface p-gutter-lg">
+          <p class="text-body-md text-ink-primary">${esc(res.frase_resumo)}</p>
+        </div>
+
+        ${extrasHtml}
+        ${manualHtml}
+
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm border-t border-ink-primary/10 pt-gutter-md">
+          <span class="text-label-sm text-ink-secondary">Entrada da planilha: <code class="bg-surface/75 px-1.5 py-0.5 rounded">${esc(r.url_original || '—')}</code></span>
+          <button type="button" id="open-json-modal-btn" class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors duration-state-change">
+            Ver JSON completo
+          </button>
+        </div>
+      `;
+
+      bindDetailInteractions(r, ra);
+      return;
+    }
+
+    // =====================================================================
+    // CASO 2: LEAD ANALISÁVEL — Cabeçalho 2 linhas + 3 Cards (Comercial, Suporte, Risco) + Rodapé
+    // =====================================================================
+    const m = res.metricas;
+    const rm = riskMeta(r);
+    const com = model.comercial;
+    const sup = model.suporte;
+    const ris = model.risco;
+    const lims = model.limitacoes || [];
+    const tec = model.detalhes_tecnicos || {};
+
+    // Card COMERCIAL
+    const comLinhasHtml = com.linhas.map((l) => `
+      <div class="text-body-sm leading-relaxed">
+        <strong class="font-semibold text-ink-primary">${esc(l.rotulo)}:</strong>
+        <span class="text-ink-secondary">${esc(l.texto)}</span>
+        ${renderProofChips(l.chips)}
+      </div>
+    `).join('');
+
+    const topProdsHtml = com.top_produtos.length > 0
+      ? com.top_produtos.map((p) => `
+          <div class="rounded-DEFAULT bg-cream-ground px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+            <div class="text-body-sm">
+              <strong class="font-semibold text-ink-primary">${esc(p.produto)}:</strong>
+              <span class="text-ink-secondary">${esc(p.porque)}</span>
+              ${renderProofChips(p.chips)}
+            </div>
+            ${p.limitacao ? `<p class="text-[11.5px] text-ink-muted">${esc(p.limitacao)}</p>` : ''}
+          </div>
+        `).join('')
+      : `<p class="text-body-sm text-ink-muted">Nenhum produto com sinal de fit observado.</p>`;
+
+    const allProdsExpander = com.todos_produtos.length > 0 ? `
+      <details class="mt-gutter-xs">
+        <summary class="cursor-pointer text-label-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary">
+          Ver todos os ${com.todos_produtos.length} produtos
+        </summary>
+        <div class="mt-gutter-sm flex flex-col gap-gutter-xs">
+          ${com.todos_produtos.map((p) => `
+            <div class="rounded-DEFAULT bg-cream-ground px-gutter-sm py-gutter-xs text-body-sm">
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <strong class="font-medium text-ink-primary">${esc(p.produto)}</strong>
+                <span class="text-label-sm tabular-nums text-ink-muted shrink-0">${p.pontos} ${p.pontos === 1 ? 'ponto' : 'pontos'}</span>
+              </div>
+              <p class="text-[12px] text-ink-secondary">${esc(p.porque)}</p>
+              ${p.limitacao ? `<p class="text-[11px] text-ink-muted">${esc(p.limitacao)}</p>` : ''}
             </div>
           `).join('')}
         </div>
       </details>
     ` : '';
 
-    // Suporte (Fato / Hipótese)
-    const pontosSuporte = r.pontos_suporte || [];
-    const suporteHtml = pontosSuporte.length > 0
-      ? pontosSuporte.map((p) => {
-          const isFato = String(p.tipo || '').toLowerCase() === 'fato';
-          return `
-            <div class="flex flex-col gap-0.5">
-              <div class="flex items-start gap-gutter-sm">
-                <span class="rounded-full bg-surface text-ink-primary px-gutter-sm py-0.5 font-label text-label-sm shrink-0">${isFato ? 'Fato' : 'Hipótese'}</span>
-                <span class="text-body-sm text-ink-primary">${esc(p.ponto)}</span>
-              </div>
-              ${p.evidencia ? `<p class="text-label-sm text-ink-secondary pl-[66px] break-words">${esc(p.evidencia)}</p>` : ''}
-            </div>
-          `;
-        }).join('')
-      : `<span class="text-ink-secondary">Nenhum ponto específico identificado.</span>`;
+    // Card SUPORTE
+    const supLinhasHtml = sup.linhas.map((l) => `
+      <div class="text-body-sm leading-relaxed flex flex-col gap-1">
+        <div>
+          <span class="inline-flex items-center rounded-full ${l.tipo === 'fato' ? 'bg-surface-muted text-ink-primary' : 'bg-lilac-tint text-ink-primary'} px-2 py-0.5 font-label text-[11px] mr-1">${l.tipo === 'fato' ? 'Fato' : 'Hipótese'}</span>
+          <strong class="font-semibold text-ink-primary">${esc(l.rotulo)}:</strong>
+          <span class="text-ink-secondary">${esc(l.texto)}</span>
+          ${renderProofChips(l.chips)}
+        </div>
+      </div>
+    `).join('');
 
-    // Alertas
-    const alertas = r.alertas || [];
-    const alertasHtml = alertas.length > 0
-      ? alertas.map((a) => {
-          const aUrl = safeHttpUrl(a.url);
-          const linkHtml = aUrl
-            ? ` · <a href="${esc(aUrl)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">${esc(a.fonte || 'fonte')} ↗</a>`
-            : (a.fonte ? ` · ${esc(a.fonte)}` : '');
-          return `
-            <p class="text-body-sm break-words">
-              ${esc(a.alerta)}${linkHtml}
-              ${a.trecho ? `<span class="block text-label-sm text-ink-secondary mt-0.5">“${esc(a.trecho)}”</span>` : ''}
-            </p>
-          `;
-        }).join('')
-      : `<span class="text-ink-secondary">Nenhum alerta registrado.</span>`;
+    const supPontosHtml = sup.pontos_atencao.length > 0
+      ? sup.pontos_atencao.map((pt) => `
+          <li class="text-body-sm leading-relaxed">
+            <span class="inline-flex items-center rounded-full ${pt.tipo === 'fato' ? 'bg-surface-muted text-ink-primary' : 'bg-lilac-tint text-ink-primary'} px-2 py-0.5 font-label text-[11px] mr-1">${pt.tipo === 'fato' ? 'Fato' : 'Hipótese'}</span>
+            <strong class="font-medium text-ink-primary">${esc(pt.titulo)}:</strong>
+            <span class="text-ink-secondary">${esc(pt.texto)}</span>
+            ${renderProofChips(pt.chips, pt.detalhe)}
+          </li>
+        `).join('')
+      : `<li class="text-body-sm text-ink-muted">Nenhum ponto crítico identificado.</li>`;
 
-    // Evidências
-    const evidencias = r.evidencias || [];
-    const formatEv = (e) => {
-      const eUrl = safeHttpUrl(e.url);
-      const eHost = eUrl ? eUrl.replace(/^https?:\/\//i, '').replace(/^www\./i, '').slice(0, 44) : (e.fonte || 'fonte');
-      const linkPart = eUrl
-        ? `<a href="${esc(eUrl)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">${esc(eHost)} ↗</a>`
-        : esc(e.fonte || '');
-      const dt = shortDate(e.data);
-      return `<p class="text-body-sm break-words">“${esc(e.trecho)}” · ${linkPart}${dt ? ` · <span class="tabular-nums">${esc(dt)}</span>` : ''}</p>`;
-    };
-    const evTop = evidencias.slice(0, 2).map(formatEv).join('');
-    const evRest = evidencias.length > 2 ? `
+    // Card RISCO
+    const risLinhasHtml = ris.linhas.map((l) => `
+      <div class="text-body-sm leading-relaxed flex flex-col gap-1">
+        <div>
+          <strong class="font-semibold text-ink-primary">${esc(l.rotulo)}:</strong>
+          <span class="text-ink-secondary">${esc(l.texto)}</span>
+          ${l.link_acao?.url ? `<a href="${esc(l.link_acao.url)}" target="_blank" rel="noopener noreferrer" class="ml-1 underline underline-offset-4 text-ink-primary font-medium">${esc(l.link_acao.rotulo)}</a>` : ''}
+          ${renderProofChips(l.chips)}
+        </div>
+        ${l.nota_pequena ? `<p class="text-[12px] text-ink-muted">${esc(l.nota_pequena)}</p>` : ''}
+      </div>
+    `).join('');
+
+    const risAlertasHtml = ris.alertas.length > 0
+      ? `<ul class="flex flex-col gap-gutter-xs">${ris.alertas.map((a) => `
+          <li class="rounded-DEFAULT bg-cream-ground px-gutter-md py-gutter-sm text-body-sm text-ink-primary">
+            ${esc(a.texto)} ${renderProofChips(a.chips)}
+          </li>
+        `).join('')}</ul>`
+      : `<p class="text-body-sm text-ink-primary font-medium">Nenhum alerta.</p>`;
+
+    const naoVerifHtml = (ris.nao_verificado || []).length > 0
+      ? `<p class="text-[12px] text-ink-muted mt-1">O que não conseguimos verificar: ${esc(ris.nao_verificado.join(', '))}.</p>`
+      : '';
+
+    const raManualFormHtml = `
       <details class="mt-gutter-xs">
         <summary class="cursor-pointer text-label-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary">
-          Ver todas as ${evidencias.length} evidências
+          Registrar Reclame Aqui (conferência manual)
         </summary>
-        <div class="mt-gutter-sm flex flex-col gap-gutter-xs">
-          ${evidencias.slice(2).map(formatEv).join('')}
-        </div>
+        <form id="ra-manual-form" class="mt-gutter-sm rounded-DEFAULT bg-cream-ground p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="grid grid-cols-2 gap-gutter-xs">
+            <label class="flex flex-col gap-0.5 text-[11px] text-ink-secondary">
+              <span>Resolvidas (%)</span>
+              <input id="ra-in-resolvidas" type="number" step="0.1" min="0" max="100" value="${esc(ra.taxa_resolvidas_pct ?? '')}" placeholder="88.5" class="rounded-sm bg-surface border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
+            </label>
+            <label class="flex flex-col gap-0.5 text-[11px] text-ink-secondary">
+              <span>Nota geral (0-10)</span>
+              <input id="ra-in-nota" type="number" step="0.1" min="0" max="10" value="${esc(ra.nota_geral ?? '')}" placeholder="8.4" class="rounded-sm bg-surface border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
+            </label>
+            <label class="flex flex-col gap-0.5 text-[11px] text-ink-secondary">
+              <span>Respondidas (%)</span>
+              <input id="ra-in-respondidas" type="number" step="0.1" min="0" max="100" value="${esc(ra.taxa_respondidas_pct ?? '')}" placeholder="99.0" class="rounded-sm bg-surface border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
+            </label>
+            <label class="flex flex-col gap-0.5 text-[11px] text-ink-secondary">
+              <span>Voltariam (%)</span>
+              <input id="ra-in-voltaria" type="number" step="0.1" min="0" max="100" value="${esc(ra.voltaria_negocio_pct ?? '')}" placeholder="75.0" class="rounded-sm bg-surface border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-gutter-xs">
+            <select id="ra-in-classificacao" aria-label="Classificação Reclame Aqui" class="rounded-full bg-surface border border-border-subtle px-gutter-sm py-1 text-label-sm text-ink-primary">
+              <option value="">Classificação…</option>
+              ${['RA1000', 'ÓTIMO', 'BOM', 'REGULAR', 'RUIM', 'NÃO RECOMENDADA'].map((opt) => `<option value="${opt}" ${ra.classificacao === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+            </select>
+            <button type="submit" id="ra-manual-submit" class="rounded-full bg-primary text-on-primary px-gutter-md py-1 font-label text-label-sm hover:bg-ink-secondary">
+              Salvar
+            </button>
+          </div>
+        </form>
       </details>
-    ` : '';
-    const evidenciaHtml = evidencias.length > 0 ? `${evTop}${evRest}` : `<span class="text-ink-secondary">Nenhuma evidência extraída.</span>`;
+    `;
 
-    // Reputação e opinião do cliente (Reclame Aqui + Consumidor.gov.br + Avaliações do site + Procon-SP)
-    const rep = (r.reputacao && typeof r.reputacao === 'object') ? r.reputacao : null;
-    const ra = rep?.reclame_aqui || {};
-    const cg = rep?.consumidor_gov || {};
-    const opSite = rep?.opiniao_site || {};
-    const mop = rep?.metricas_opiniao_cliente || {};
-    const procon = rep?.procon_sp || {};
-
-    const raUrl = safeHttpUrl(ra.url);
-    const cgUrl = safeHttpUrl(cg.url);
-    const sentMap = {
-      excelente: { cls: 'bg-risk-low', label: 'Excelente' },
-      bom: { cls: 'bg-risk-low', label: 'Boa' },
-      regular: { cls: 'bg-risk-review', label: 'Regular' },
-      ruim: { cls: 'bg-risk-blocked', label: 'Ruim' },
-      critico: { cls: 'bg-risk-blocked', label: 'Crítica' },
-      desconhecido: { cls: 'bg-risk-unknown', label: 'Sem índice' },
-    };
-    const sentMeta = sentMap[mop.sentimento_classificacao] || sentMap.desconhecido;
-    const taxaResText = mop.taxa_reclamacoes_resolvidas_pct !== null && mop.taxa_reclamacoes_resolvidas_pct !== undefined
-      ? `${mop.taxa_reclamacoes_resolvidas_pct}%`
-      : '—';
-    const satText = mop.satisfacao_cliente_0_100 !== null && mop.satisfacao_cliente_0_100 !== undefined
-      ? `${mop.satisfacao_cliente_0_100}/100`
-      : '—';
-    const respText = mop.taxa_resposta_pct !== null && mop.taxa_resposta_pct !== undefined
-      ? `${mop.taxa_resposta_pct}%`
-      : '—';
-
-    const repParts = [];
-    if (rep) {
-      repParts.push(`
-        <div class="flex flex-wrap items-center gap-gutter-sm mb-gutter-sm">
-          <span class="inline-flex items-center gap-gutter-xs rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums">
-            <span class="w-2 h-2 rounded-full ${sentMeta.cls}" aria-hidden="true"></span>
-            <span>Opinião: <strong>${esc(sentMeta.label)}</strong>${satText !== '—' ? ` (${esc(satText)})` : ''}</span>
-          </span>
-          <span class="inline-flex items-center gap-1 rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums">
-            <span>Resolvidas: <strong>${esc(taxaResText)}</strong></span>
-            ${mop.fonte_taxa_resolvidas && mop.fonte_taxa_resolvidas !== 'indisponível' ? `<span class="text-ink-muted">· ${esc(mop.fonte_taxa_resolvidas)}</span>` : ''}
-          </span>
-          ${respText !== '—' ? `<span class="inline-flex items-center rounded-full bg-surface/80 text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">Respondidas: ${esc(respText)}</span>` : ''}
-          ${mop.prazo_medio_resposta_dias != null ? `<span class="inline-flex items-center rounded-full bg-surface/80 text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">Prazo: ${esc(mop.prazo_medio_resposta_dias)}d</span>` : ''}
+    // Detalhes técnicos (rodapé)
+    const evsTab = tec.evidencias_tabela || [];
+    const tecBlocks = [];
+    if ((tec.citacoes_descartadas || []).length) {
+      tecBlocks.push(`
+        <div>
+          <h4 class="font-label text-label-md text-ink-primary mb-1">Citações descartadas da IA</h4>
+          <ul class="list-disc pl-5 text-body-sm text-ink-secondary space-y-1">
+            ${tec.citacoes_descartadas.map((x) => `<li>${esc(x)}</li>`).join('')}
+          </ul>
         </div>
       `);
-
-      // Linha Reclame Aqui
-      if (ra.status_coleta === 'ok' || ra.status_coleta === 'manual') {
-        const raBits = [
-          ra.classificacao && ra.classificacao !== 'desconhecido' ? `<strong>${esc(ra.classificacao)}</strong>` : '',
-          ra.nota_geral != null ? `Nota ${esc(ra.nota_geral)}/10` : '',
-          ra.taxa_resolvidas_pct != null ? `Resolvidas ${esc(ra.taxa_resolvidas_pct)}%` : '',
-          ra.taxa_respondidas_pct != null ? `Respondidas ${esc(ra.taxa_respondidas_pct)}%` : '',
-          ra.voltaria_negocio_pct != null ? `Voltariam a comprar ${esc(ra.voltaria_negocio_pct)}%` : '',
-          ra.total_reclamacoes != null ? `${esc(ra.total_reclamacoes)} reclamações` : '',
-        ].filter(Boolean).join(' · ');
-        repParts.push(`<p class="text-body-sm"><strong>Reclame Aqui${ra.status_coleta === 'manual' ? ' (manual)' : ''}:</strong> ${raBits}${raUrl ? ` · <a href="${esc(raUrl)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">abrir perfil ↗</a>` : ''}</p>`);
-      } else if (raUrl) {
-        repParts.push(`<p class="text-body-sm"><strong>Reclame Aqui:</strong> ${esc(ra.motivo || 'coleta automática indisponível (HTTP 403)')}${ra.selo_no_site ? ' · selo/link oficial detectado no site' : ''} · <a href="${esc(raUrl)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">conferir no Reclame Aqui ↗</a></p>`);
-      }
-
-      // Linha Consumidor.gov.br
-      if (cg.encontrado) {
-        repParts.push(`<p class="text-body-sm"><strong>Consumidor.gov.br (${esc(cg.empresa || '')}, ${esc(cg.periodo || '6 meses')}):</strong> ${esc(cg.total_reclamacoes)} reclamações · solução <strong>${esc(cg.taxa_resolvidas_pct)}%</strong> · satisfação <strong>${esc(cg.satisfacao_1_5)}/5</strong> · respondidas ${esc(cg.taxa_respondidas_pct)}% · prazo ${esc(cg.prazo_medio_dias)} dias${cgUrl ? ` · <a href="${esc(cgUrl)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">fonte oficial ↗</a>` : ''}</p>`);
-      }
-
-      // Linha Avaliações no próprio site
-      if (opSite.nota_media != null || (opSite.plataformas_avaliacao && opSite.plataformas_avaliacao.length)) {
-        const siteBits = [];
-        if (opSite.nota_media != null) {
-          siteBits.push(`Nota ${esc(opSite.nota_media)}/${esc(opSite.escala_max || 5)}${opSite.total_avaliacoes ? ` (${esc(opSite.total_avaliacoes)} avaliações)` : ''}`);
-        }
-        if (opSite.plataformas_avaliacao?.length) {
-          siteBits.push(`Plataformas: ${esc(opSite.plataformas_avaliacao.join(', '))}`);
-        }
-        repParts.push(`<p class="text-body-sm"><strong>Avaliações no site:</strong> ${siteBits.join(' · ')}</p>`);
-      }
-
-      if (procon.encontrado) {
-        repParts.push(`<p class="text-body-sm text-risk-blocked font-medium">Procon-SP 'Evite esses Sites': ${esc(procon.empresa || procon.site || 'consta na lista')} (inclusão ${esc(procon.inclusao || '—')})</p>`);
-      }
-
-      // Formulário discreto para conferência manual do Reclame Aqui
-      repParts.push(`
-        <details class="mt-gutter-sm">
-          <summary class="cursor-pointer text-label-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary">
-            Registrar métricas do Reclame Aqui (conferência manual)
+    }
+    if ((tec.paginas_nao_coletadas || []).length) {
+      tecBlocks.push(`
+        <div>
+          <h4 class="font-label text-label-md text-ink-primary mb-1">Páginas extras não coletadas</h4>
+          <ul class="list-disc pl-5 text-body-sm text-ink-secondary space-y-1">
+            ${tec.paginas_nao_coletadas.map((p) => `<li>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="underline">${esc(p.url_curta)} ↗</a> — ` : ''}${esc(p.motivo)}</li>`).join('')}
+          </ul>
+        </div>
+      `);
+    }
+    if ((tec.criterios_fora_nota || []).length) {
+      tecBlocks.push(`
+        <div>
+          <h4 class="font-label text-label-md text-ink-primary mb-1">Critérios sem dado (fora da nota)</h4>
+          <ul class="list-disc pl-5 text-body-sm text-ink-secondary space-y-1">
+            ${tec.criterios_fora_nota.map((x) => `<li>${esc(x)}</li>`).join('')}
+          </ul>
+        </div>
+      `);
+    }
+    if ((tec.criterios_tabela || []).length) {
+      tecBlocks.push(`
+        <details>
+          <summary class="cursor-pointer font-label text-label-md text-ink-primary hover:underline underline-offset-4">
+            Notas por critério (0–5)
           </summary>
-          <form id="ra-manual-form" class="mt-gutter-sm rounded-DEFAULT bg-surface/90 p-gutter-md flex flex-col gap-gutter-sm">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
-              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
-                <span>Resolvidas (%)</span>
-                <input id="ra-in-resolvidas" type="number" step="0.1" min="0" max="100" value="${esc(ra.taxa_resolvidas_pct ?? '')}" placeholder="ex: 88.5" class="rounded-sm bg-cream-ground border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
-              </label>
-              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
-                <span>Nota geral (0-10)</span>
-                <input id="ra-in-nota" type="number" step="0.1" min="0" max="10" value="${esc(ra.nota_geral ?? '')}" placeholder="ex: 8.4" class="rounded-sm bg-cream-ground border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
-              </label>
-              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
-                <span>Respondidas (%)</span>
-                <input id="ra-in-respondidas" type="number" step="0.1" min="0" max="100" value="${esc(ra.taxa_respondidas_pct ?? '')}" placeholder="ex: 99.0" class="rounded-sm bg-cream-ground border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
-              </label>
-              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
-                <span>Voltariam (%)</span>
-                <input id="ra-in-voltaria" type="number" step="0.1" min="0" max="100" value="${esc(ra.voltaria_negocio_pct ?? '')}" placeholder="ex: 75.0" class="rounded-sm bg-cream-ground border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
-              </label>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
-              <select id="ra-in-classificacao" aria-label="Classificação Reclame Aqui" class="rounded-full bg-cream-ground border border-border-subtle px-gutter-md py-1 text-body-sm text-ink-primary">
-                <option value="">Classificação RA…</option>
-                ${['RA1000', 'ÓTIMO', 'BOM', 'REGULAR', 'RUIM', 'NÃO RECOMENDADA'].map((opt) => `<option value="${opt}" ${ra.classificacao === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-              </select>
-              <button type="submit" id="ra-manual-submit" class="rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-ink-secondary">
-                Salvar e recalcular risco
-              </button>
-            </div>
-          </form>
+          <div class="mt-2 overflow-x-auto">
+            <table class="w-full text-left text-body-sm border-collapse">
+              <thead>
+                <tr class="border-b border-border-subtle text-ink-muted text-label-sm">
+                  <th scope="col" class="py-1.5 pr-3">Bloco</th>
+                  <th scope="col" class="py-1.5 px-3">Critério</th>
+                  <th scope="col" class="py-1.5 px-3">Nível</th>
+                  <th scope="col" class="py-1.5 pl-3">Motivo</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border-subtle">
+                ${tec.criterios_tabela.map((row) => `
+                  <tr>
+                    <td class="py-1.5 pr-3 text-ink-muted">${esc(row.bloco)}</td>
+                    <td class="py-1.5 px-3 font-medium text-ink-primary">${esc(row.criterio)}</td>
+                    <td class="py-1.5 px-3 tabular-nums font-semibold text-ink-primary">${esc(row.nivel)}</td>
+                    <td class="py-1.5 pl-3 text-ink-secondary">${esc(row.motivo)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </details>
       `);
     }
-    const hasRep = repParts.length > 0;
-    const repHtml = repParts.join('');
-
-    // Limitações
-    const lims = r.limitacoes || [];
-    const limHtml = lims.length > 0
-      ? `<ul class="flex flex-col gap-gutter-xs">${lims.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
-      : `<span class="text-ink-secondary">Nenhuma limitação registrada.</span>`;
-
-    // Critérios 0-5 (expansível)
-    const criteriosRows = [];
-    if (r.criterios && typeof r.criterios === 'object') {
-      for (const [bloco, itens] of Object.entries(r.criterios)) {
-        if (!itens || typeof itens !== 'object') continue;
-        for (const [nome, c] of Object.entries(itens)) {
-          criteriosRows.push({
-            bloco,
-            nome,
-            nivel: c?.nivel === null || c?.nivel === undefined ? 'desconhecido' : `${c.nivel}/5`,
-            motivo: c?.motivo || '',
-            trecho: c?.evidencias?.[0]?.trecho || '',
-          });
-        }
-      }
+    if (evsTab.length) {
+      tecBlocks.push(`
+        <details>
+          <summary class="cursor-pointer font-label text-label-md text-ink-primary hover:underline underline-offset-4">
+            Ver todas as ${evsTab.length} evidências
+          </summary>
+          <div class="mt-2 overflow-x-auto">
+            <table class="w-full text-left text-body-sm border-collapse">
+              <thead>
+                <tr class="border-b border-border-subtle text-ink-muted text-label-sm">
+                  <th scope="col" class="py-1.5 pr-3">Fonte</th>
+                  <th scope="col" class="py-1.5 px-3">Trecho</th>
+                  <th scope="col" class="py-1.5 px-3">Link</th>
+                  <th scope="col" class="py-1.5 pl-3">Data</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border-subtle">
+                ${evsTab.map((ev) => `
+                  <tr>
+                    <td class="py-1.5 pr-3 font-medium text-ink-primary whitespace-nowrap">${esc(ev.nome)}</td>
+                    <td class="py-1.5 px-3 text-ink-secondary">${esc(ev.trecho)}</td>
+                    <td class="py-1.5 px-3 whitespace-nowrap">${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 text-ink-primary">${esc(ev.url_curta || 'abrir')} ↗</a>` : '—'}</td>
+                    <td class="py-1.5 pl-3 tabular-nums text-ink-muted whitespace-nowrap">${esc(ev.data || '—')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      `);
     }
 
-    const criteriosHtml = criteriosRows.length > 0 ? `
-      <details class="border-t border-ink-primary/10 pt-gutter-md">
-        <summary class="cursor-pointer font-label text-label-md text-ink-primary hover:underline underline-offset-4">
-          Critérios de pontuação (0–5) e evidências
-        </summary>
-        <div class="mt-gutter-md rounded-DEFAULT bg-surface/85 p-gutter-md overflow-x-auto">
-          <table class="w-full text-left text-body-sm border-collapse">
-            <thead>
-              <tr class="border-b border-border-subtle text-ink-muted text-label-sm">
-                <th scope="col" class="py-2 pr-3">Bloco</th>
-                <th scope="col" class="py-2 px-3">Critério</th>
-                <th scope="col" class="py-2 px-3">Nível</th>
-                <th scope="col" class="py-2 pl-3">Motivo</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border-subtle">
-              ${criteriosRows.map((row) => `
-                <tr>
-                  <td class="py-2 pr-3 capitalize text-ink-muted">${esc(row.bloco)}</td>
-                  <td class="py-2 px-3 font-medium text-ink-primary">${esc(row.nome)}</td>
-                  <td class="py-2 px-3 tabular-nums font-semibold text-ink-primary">${esc(row.nivel)}</td>
-                  <td class="py-2 pl-3 text-ink-secondary">${esc(row.motivo)}${row.trecho ? `<span class="block text-label-sm text-ink-muted mt-0.5">“${esc(row.trecho.slice(0, 140))}”</span>` : ''}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </details>
-    ` : '';
-
-    // Coleta manual assistida para sites bloqueados ou fora do ar
-    const manualHtml = (!ok && (r.status === 'bloqueado' || r.status === 'fora_do_ar')) ? `
-      <div class="rounded-DEFAULT bg-surface p-gutter-lg flex flex-col gap-gutter-md border border-border-subtle">
-        <div>
-          <h3 class="font-headline text-headline-sm text-ink-primary">Coleta manual assistida</h3>
-          <p class="text-body-sm text-ink-secondary mt-1">
-            Este site recusou a coleta automatizada (${esc(r.motivo_erro || statusLabelPt(r.status))}).
-            Para analisá-lo sem contornar o bloqueio: 1) abra a loja pelo link acima; 2) selecione e copie o texto visível (<kbd class="px-1.5 py-0.5 rounded bg-surface-muted text-label-sm">Cmd+A → Cmd+C</kbd>); 3) cole abaixo.
-          </p>
-        </div>
-        <form id="manual-collect-form" class="flex flex-col gap-gutter-sm">
-          <label for="manual-collect-text" class="visually-hidden">Texto ou HTML copiado do navegador</label>
-          <textarea id="manual-collect-text" rows="5" placeholder="Cole aqui o texto visível (ou código-fonte HTML) da loja aberta no navegador…" class="w-full rounded-DEFAULT bg-cream-ground border border-border-subtle p-gutter-md text-body-sm text-ink-primary placeholder:text-ink-muted focus:ring-2 focus:ring-primary"></textarea>
-          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <div class="flex items-center gap-gutter-md text-body-sm text-ink-secondary">
-              <label class="inline-flex items-center gap-gutter-xs cursor-pointer">
-                <input id="manual-use-ia" type="checkbox" ${state.settings.usar_ia ? 'checked' : ''} class="rounded border-ink-subtle text-primary focus:ring-primary">
-                <span>Usar IA</span>
-              </label>
-              <label class="inline-flex items-center gap-gutter-xs cursor-pointer">
-                <input id="manual-use-ext" type="checkbox" ${state.settings.usar_externas ? 'checked' : ''} class="rounded border-ink-subtle text-primary focus:ring-primary">
-                <span>Fontes externas</span>
-              </label>
-            </div>
-            <button id="manual-collect-submit" type="submit" class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-md hover:bg-ink-secondary transition-colors duration-state-change">
-              Analisar texto colado e atualizar fila
-            </button>
-          </div>
-          <p id="manual-collect-err" class="hidden text-body-sm text-risk-blocked"></p>
-        </form>
-      </div>
-    ` : '';
-
-    const cobPct = ok ? `${Math.round(Number(r.cobertura || 0) * 100)}%` : '—';
-
     container.innerHTML = `
-      <header class="flex flex-wrap items-start justify-between gap-gutter-md">
-        <div class="flex flex-col gap-gutter-xs min-w-0">
-          ${url
-            ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs underline underline-offset-4 decoration-ink-primary/40 hover:decoration-ink-primary">
-                 <h2 class="font-headline text-headline-lg text-ink-primary break-words">${esc(loja)} ↗</h2>
-               </a>`
-            : `<h2 class="font-headline text-headline-lg text-ink-primary break-words">${esc(loja)}</h2>`}
-          <p class="text-body-sm text-ink-secondary break-words">${esc(segText)}</p>
+      <!-- Cabeçalho (resumo em 2 linhas + 3 números grandes) -->
+      <header class="flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-start justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0 max-w-3xl">
+            <div class="flex flex-wrap items-baseline gap-gutter-sm">
+              ${url
+                ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs underline underline-offset-4 decoration-ink-primary/40 hover:decoration-ink-primary">
+                     <h2 class="font-headline text-headline-lg text-ink-primary break-words">${esc(res.nome)} ↗</h2>
+                   </a>`
+                : `<h2 class="font-headline text-headline-lg text-ink-primary break-words">${esc(res.nome)}</h2>`}
+              <span class="text-body-sm text-ink-secondary">${esc(dom)}</span>
+            </div>
+            <p class="text-body-md text-ink-primary text-pretty">${esc(res.linha1)}</p>
+            <p class="text-body-sm font-medium text-ink-secondary">${esc(res.linha2)}</p>
+          </div>
+          <span class="inline-flex items-center rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums shrink-0">
+            ${esc(idBadge)}
+          </span>
         </div>
-        <span class="inline-flex items-center rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums shrink-0">
-          ${esc(idBadge)}
-        </span>
-      </header>
 
-      ${ok ? `
-        <!-- Três números grandes lado a lado -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-lg pt-gutter-xs">
+        <!-- 3 números grandes -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md pt-gutter-xs">
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-headline text-headline-lg text-ink-primary tabular-nums">${esc(r.potencial ?? '—')}</span>
-            <span class="text-body-sm text-ink-secondary">Potencial${r.quadrante ? ` · Quadrante ${esc(r.quadrante)}` : ''}</span>
+            <span class="font-headline text-headline-lg text-ink-primary tabular-nums">${esc(m.potencial)}</span>
+            <span class="text-body-sm text-ink-secondary">Potencial${m.quadrante ? ` · Quadrante ${esc(m.quadrante)}` : ''}</span>
           </div>
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-headline text-headline-lg text-ink-primary tabular-nums">${esc(rm.score ?? '—')}</span>
+            <span class="font-headline text-headline-lg text-ink-primary tabular-nums">${esc(m.risco)}</span>
             <span class="text-body-sm text-ink-secondary inline-flex items-center gap-gutter-xs">
               <span class="w-2 h-2 rounded-full ${rm.dot} shrink-0" aria-hidden="true"></span>
-              <span>Risco · ${esc(rm.longLabel)}</span>
+              <span>${esc(m.risco_texto.charAt(0).toUpperCase() + m.risco_texto.slice(1))}</span>
             </span>
           </div>
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-headline text-headline-lg text-ink-primary">${esc(confidenceLabel(r.confianca))}</span>
-            <span class="text-body-sm text-ink-secondary tabular-nums">Confiança · cobertura ${esc(cobPct)}</span>
+            <span class="font-headline text-headline-lg text-ink-primary">${esc(m.confianca)}</span>
+            <span class="text-body-sm text-ink-secondary tabular-nums">Confiança · cobertura ${esc(m.cobertura_pct)}%</span>
           </div>
         </div>
-      ` : `
-        <div class="rounded-DEFAULT bg-surface/75 px-gutter-md py-gutter-sm text-body-md text-ink-primary">
-          <strong>Status: ${esc(statusLabelPt(r.status))}</strong> — ${esc(r.motivo_erro || 'Sem detalhes adicionais.')}
-        </div>
-      `}
+      </header>
 
-      ${manualHtml}
+      <!-- 3 Cards lado a lado no desktop: COMERCIAL · SUPORTE · RISCO -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-gutter-md items-start">
 
-      <!-- Lista em duas colunas -->
-      <dl class="grid grid-cols-1 md:grid-cols-[150px_1fr] gap-y-gutter-md gap-x-gutter-lg border-t border-ink-primary/10 pt-gutter-lg text-body-sm">
-        ${ok ? `
-          <dt class="text-ink-secondary">Squad</dt>
-          <dd class="text-ink-primary break-words">
-            <strong class="font-semibold">${esc(r.squad)}</strong> · ${esc(r.justificativa_squad || '')}
-          </dd>
+        <!-- CARD 1: COMERCIAL -->
+        <article class="bg-surface text-ink-primary rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="text-[11px] uppercase tracking-[0.14em] text-ink-muted font-semibold">${esc(com.lente)}</span>
+            <h3 class="font-headline text-headline-md text-ink-primary">${esc(com.pergunta)}</h3>
+            <p class="text-body-md font-medium text-ink-primary">${esc(com.veredito)}</p>
+          </div>
 
-          <dt class="text-ink-secondary">Produtos com fit</dt>
-          <dd class="text-ink-primary">
-            <div>${topProdsLine}</div>
-            ${allProdsDetailHtml}
-          </dd>
+          <div class="flex flex-col gap-gutter-sm border-t border-border-subtle pt-gutter-md">
+            ${comLinhasHtml}
+          </div>
 
-          <dt class="text-ink-secondary">Suporte</dt>
-          <dd class="flex flex-col gap-gutter-sm">
-            ${suporteHtml}
-          </dd>
-        ` : ''}
+          <div class="flex flex-col gap-gutter-sm border-t border-border-subtle pt-gutter-md">
+            <h4 class="font-label text-label-md text-ink-primary">Produtos Appmax com mais fit</h4>
+            <div class="flex flex-col gap-gutter-xs">${topProdsHtml}</div>
+            ${allProdsExpander}
+          </div>
 
-        <dt class="text-ink-secondary">Alertas</dt>
-        <dd class="flex flex-col gap-gutter-xs text-ink-primary">
-          ${alertasHtml}
-        </dd>
+          <div class="border-t border-border-subtle pt-gutter-md text-body-sm leading-relaxed">
+            <strong class="font-semibold text-ink-primary">Squad sugerido:</strong>
+            <span class="text-ink-secondary">${esc(com.squad.texto)}</span>
+            ${renderProofChips(com.squad.chips)}
+          </div>
+        </article>
 
-        <dt class="text-ink-secondary">Evidência</dt>
-        <dd class="flex flex-col gap-gutter-xs text-ink-primary">
-          ${evidenciaHtml}
-        </dd>
+        <!-- CARD 2: SUPORTE -->
+        <article class="bg-surface text-ink-primary rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="text-[11px] uppercase tracking-[0.14em] text-ink-muted font-semibold">${esc(sup.lente)}</span>
+            <h3 class="font-headline text-headline-md text-ink-primary">${esc(sup.pergunta)}</h3>
+          </div>
 
-        ${hasRep ? `
-          <dt class="text-ink-secondary">Reputação e opinião</dt>
-          <dd class="text-ink-primary flex flex-col gap-gutter-xs break-words">${repHtml}</dd>
-        ` : ''}
+          <div class="flex flex-col gap-gutter-sm border-t border-border-subtle pt-gutter-md">
+            ${supLinhasHtml}
+          </div>
 
-        <dt class="text-ink-secondary">Limitações</dt>
-        <dd class="text-ink-primary break-words">
-          ${limHtml}
-        </dd>
-      </dl>
+          <div class="flex flex-col gap-gutter-sm border-t border-border-subtle pt-gutter-md">
+            <h4 class="font-label text-label-md text-ink-primary">Gera: pontos de atenção</h4>
+            <ul class="flex flex-col gap-gutter-sm">${supPontosHtml}</ul>
+          </div>
+        </article>
 
-      ${criteriosHtml}
+        <!-- CARD 3: RISCO -->
+        <article class="bg-surface text-ink-primary rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="text-[11px] uppercase tracking-[0.14em] text-ink-muted font-semibold">${esc(ris.lente)}</span>
+            <h3 class="font-headline text-headline-md text-ink-primary">${esc(ris.pergunta)}</h3>
+            <p class="text-body-md font-medium text-ink-primary">${esc(ris.veredito)}</p>
+          </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-gutter-sm border-t border-ink-primary/10 pt-gutter-md">
-        <span class="text-label-sm text-ink-secondary">
-          URL original (CSV): <code class="bg-surface/70 px-1.5 py-0.5 rounded">${esc(r.url_original || '—')}</code>
-        </span>
-        <button type="button" id="open-json-modal-btn" class="rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors duration-state-change">
-          Ver JSON completo
-        </button>
+          <div class="flex flex-col gap-gutter-sm border-t border-border-subtle pt-gutter-md">
+            ${risLinhasHtml}
+            ${raManualFormHtml}
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs border-t border-border-subtle pt-gutter-md">
+            <h4 class="font-label text-label-md text-ink-primary">Gera: alertas com a prova</h4>
+            ${risAlertasHtml}
+            ${naoVerifHtml}
+          </div>
+        </article>
       </div>
+
+      <!-- Rodapé: Limitações em linguagem simples + Expander Detalhes técnicos -->
+      <footer class="rounded-lg bg-surface/90 text-ink-primary p-gutter-lg flex flex-col gap-gutter-md">
+        <div>
+          <h4 class="font-label text-label-md text-ink-primary mb-gutter-xs">Limitações</h4>
+          ${lims.length > 0
+            ? `<ul class="list-disc pl-5 text-body-sm text-ink-secondary space-y-1">${lims.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
+            : `<p class="text-body-sm text-ink-muted">Nenhuma limitação relevante registrada.</p>`}
+        </div>
+
+        <details class="border-t border-border-subtle pt-gutter-md">
+          <summary class="cursor-pointer font-label text-label-md text-ink-secondary hover:text-ink-primary">
+            Detalhes técnicos (${evsTab.length} evidências${tec.modelo_ia ? ` · ${esc(tec.modelo_ia)}` : ''})
+          </summary>
+          <div class="mt-gutter-md flex flex-col gap-gutter-md">
+            ${tecBlocks.join('')}
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-border-subtle">
+              <span class="text-label-sm text-ink-muted">URL na planilha: <code class="bg-cream-ground px-1.5 py-0.5 rounded">${esc(r.url_original || '—')}</code></span>
+              <button type="button" id="open-json-modal-btn" class="rounded-full bg-surface-muted text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors duration-state-change">
+                Ver JSON completo
+              </button>
+            </div>
+          </div>
+        </details>
+      </footer>
     `;
 
+    bindDetailInteractions(r, ra);
+  }
+
+  function bindDetailInteractions(r, ra) {
     // Bind modal JSON
     const jsonBtn = document.getElementById('open-json-modal-btn');
     if (jsonBtn) {
@@ -1408,7 +1508,7 @@
         ev.preventDefault();
         const btn = document.getElementById('ra-manual-submit');
         btn.disabled = true;
-        btn.textContent = 'Recalculando…';
+        btn.textContent = 'Salvando…';
         try {
           const resp = await fetch('/api/reclame-aqui/manual', {
             method: 'POST',
@@ -1416,7 +1516,7 @@
             body: JSON.stringify({
               id: r.id,
               url_original: r.url_original,
-              url: ra.url || '',
+              url: ra?.url || '',
               taxa_resolvidas_pct: document.getElementById('ra-in-resolvidas').value,
               nota_geral: document.getElementById('ra-in-nota').value,
               taxa_respondidas_pct: document.getElementById('ra-in-respondidas').value,
@@ -1426,6 +1526,7 @@
           });
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.error || 'Erro ao salvar Reclame Aqui.');
+          state.presentationCache.clear();
           state.results = data.results;
           state.summary = data.summary;
           state.selectedKey = itemKey(data.item);
@@ -1434,7 +1535,7 @@
         } catch (err) {
           showToast(err.message || 'Erro ao salvar métricas.', 'error');
           btn.disabled = false;
-          btn.textContent = 'Salvar e recalcular risco';
+          btn.textContent = 'Salvar';
         }
       });
     }
@@ -1469,6 +1570,7 @@
           });
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.error || 'Falha na análise manual.');
+          state.presentationCache.clear();
           state.results = data.results;
           state.summary = data.summary;
           state.selectedKey = itemKey(data.item);
@@ -1942,7 +2044,11 @@
 
     es.addEventListener('item', (ev) => {
       const d = JSON.parse(ev.data);
-      if (d.item) state.recentKeys.add(itemKey(d.item));
+      if (d.item) {
+        const k = itemKey(d.item);
+        state.recentKeys.add(k);
+        state.presentationCache.delete(k);
+      }
       if (d.results) state.results = d.results;
       if (d.summary) state.summary = d.summary;
       if (d.job) state.job = d.job;

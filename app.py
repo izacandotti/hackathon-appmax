@@ -40,6 +40,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 import analyzer
+import apresentacao
 import scoring
 import scraper
 from contract import CAMPOS, STATUS_DUPLICADO, STATUS_OK, resultado_erro
@@ -1064,6 +1065,22 @@ async def api_ranking_export(request: Request) -> Response:
     )
 
 
+async def api_lead_apresentacao(request: Request) -> JSONResponse:
+    id_param = (request.query_params.get("id") or "").strip()
+    url_param = (request.query_params.get("url_original") or "").strip()
+    snap = STATE.get_snapshot()
+    alvo = next(
+        (
+            r for r in snap["results"]
+            if str(r.get("id")) == id_param and (not url_param or r.get("url_original") == url_param)
+        ),
+        None,
+    )
+    if alvo is None:
+        return JSONResponse({"error": "Lead não encontrado."}, status_code=404)
+    return JSONResponse(apresentacao.modelo_painel(alvo))
+
+
 async def api_docs(_request: Request) -> JSONResponse:
     metodo_md = (PASTA_DOCS / "metodo.md").read_text(encoding="utf-8") if (PASTA_DOCS / "metodo.md").exists() else ""
     fontes_md = (PASTA_DOCS / "fontes.md").read_text(encoding="utf-8") if (PASTA_DOCS / "fontes.md").exists() else ""
@@ -1096,6 +1113,7 @@ routes = [
     Route("/api/export/json", api_export_json),
     Route("/api/ranking", api_ranking),
     Route("/api/ranking/export", api_ranking_export),
+    Route("/api/lead/apresentacao", api_lead_apresentacao),
     Route("/api/docs", api_docs),
     Mount("/static", app=StaticFiles(directory=str(PASTA_STATIC)), name="static"),
 ]

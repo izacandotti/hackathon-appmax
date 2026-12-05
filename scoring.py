@@ -172,117 +172,375 @@ def fit_portfolio(s, derivados=None):
 
 
 # ---------------------------------------------------------------------------
-# Política de produtos (proibido / restrito / zona cinzenta)
+# Política de produtos (proibido / restrito / zona cinzenta / ref. internacional)
 # ---------------------------------------------------------------------------
+
+_ROTAS_IGNORADAS_POLITICA = (
+    "/blog", "/artigo", "/artigos", "/post/", "/posts/", "/noticias",
+    "/materias", "/guia/", "/dicas/", "/politica-de-privacidade",
+    "/privacidade", "/termos-de-uso", "/termos", "/lgpd",
+)
+
+_ROTULOS_CURTOS_POLITICA = {
+    "drogas_medicamentos": "medicamento ou substância controlada",
+    "armas": "arma ou item bélico",
+    "falsificacao_pi": "réplica ou falsificação",
+    "conteudo_sexual": "conteúdo sexual explícito",
+    "odio_violencia": "conteúdo de ódio ou violência",
+    "joias_arte_sem_doc": "joias ou arte sem documentação",
+    "partes_corpo_transgenicos": "item proibido de origem animal/transgênico",
+    "dados_fraude": "venda de dados ou fraude",
+    "veiculos_automotores": "veículo automotor",
+    "veiculos_contradicao": "veículo automotor",
+    "mmn_apostas": "pirâmide, aposta ou rifa",
+    "servicos_financeiros": "serviço financeiro restrito",
+    "promessas_impossiveis": "promessa impossível",
+    "uso_nome_appmax": "uso indevido do nome Appmax",
+    "ticket_elevado": "ticket elevado",
+    "ingressos": "venda de ingressos",
+    "veiculos": "veículo elétrico",
+    "itens_taticos": "item tático ambíguo",
+    "suplementos_nutraceuticos": "suplemento",
+    "produtos_adultos": "produto adulto",
+    "marcas_famosas": "marca famosa sem autorização",
+    "materiais_perigosos": "material perigoso",
+}
+
+
+def _eh_url_ignorada_politica(url):
+    """Ignora URLs de blog, artigos educativos e páginas puramente jurídicas nos candidatos."""
+    u = str(url or "").lower()
+    return any(rota in u for rota in _ROTAS_IGNORADAS_POLITICA)
+
+
+def _limpar_texto_politica(texto):
+    """Remove trechos típicos de rodapé jurídico repetitivo antes da busca por palavra-chave."""
+    t = str(texto or "")
+    t = re.sub(r"todos os direitos reservados[^.\n]{0,120}", " ", t, flags=re.I)
+    return t
+
+
+def _todos_grupos_politica():
+    """Retorna lista de (nivel_efetivo, grupo_dict, eh_ref_internacional) de config/policies.json."""
+    pol = config("policies")
+    grupos = []
+    for g in pol.get("proibidos", []):
+        grupos.append(("proibido", g, False))
+    for g in pol.get("restritos", []):
+        grupos.append(("restrito", g, False))
+    for g in pol.get("zona_cinzenta", []):
+        grupos.append(("zona_cinzenta", g, False))
+    for g in pol.get("referencia_internacional", []):
+        grupos.append((g.get("nivel", "zona_cinzenta"), g, True))
+    return grupos
+
+
+def _mapa_regras_politica():
+    """Mapeia id_politica -> (nivel, grupo, eh_ref_internacional)."""
+    return {g["id"]: (niv, g, ref_int) for niv, g, ref_int in _todos_grupos_politica()}
+
+
+def _contexto_tem_excecao(norm_texto, inicio, fim, excecoes):
+    """True se alguma expressão de exceção aparecer na janela de ±100 chars ao redor da ocorrência."""
+    if not excecoes:
+        return False
+    janela = norm_texto[max(0, inicio - 100): fim + 100]
+    for exc in excecoes:
+        e_norm = _sem_acentos_1para1(exc.strip())
+        if not e_norm:
+            continue
+        if re.search(rf"(?<!\w){re.escape(e_norm)}(?!\w)", janela):
+            return True
+    return False
+
 
 def candidatos_politica(paginas_texto):
     """
-    Busca as palavras de policies.json com fronteira de palavra.
-    Só gera CANDIDATOS (ex.: 'arma' não casa com 'armário').
-    Devolve [{nivel, id, palavra, url, trecho}].
+    Etapas 1 e 2 do fluxo de política:
+    - Regex com fronteira de palavra (\\b), sem acento e em minúsculas;
+    - Ignora páginas de blog/artigo/jurídico e rodapé jurídico;
+    - Descarta ocorrências cujo contexto contenha uma exceção cadastrada em policies.json.
+    A palavra-chave SOZINHA nunca bloqueia; só gera candidatos.
+    Devolve [{nivel, id, palavra, url, trecho, descricao, referencia_internacional}].
     """
-    pol = config("policies")
-    grupos = [("proibido", g) for g in pol["proibidos"]] + \
-             [("restrito", g) for g in pol["restritos"]] + \
-             [("zona_cinzenta", g) for g in pol["zona_cinzenta"]]
-    paginas_norm = [(url, texto, _sem_acentos_1para1(texto)) for url, texto in paginas_texto]
+    grupos = _todos_grupos_politica()
+    paginas_validas = []
+    for url, texto in paginas_texto:
+        if _eh_url_ignorada_politica(url):
+            continue
+        limpo = _limpar_texto_politica(texto)
+        paginas_validas.append((url, limpo, _sem_acentos_1para1(limpo)))
+
     achados = []
-    for nivel, grupo in grupos:
+    vistos = set()
+    for nivel, grupo, eh_ref_int in grupos:
+        excecoes = grupo.get("excecoes") or []
         for palavra in grupo.get("palavras", []):
             p = palavra.strip()
             if not p:
                 continue
             regex = re.compile(rf"(?<!\w){re.escape(_sem_acentos_1para1(p))}(?!\w)")
-            for url, texto, norm in paginas_norm:
-                m = regex.search(norm)
-                if m:
-                    trecho = texto[max(0, m.start() - 60): m.end() + 60]
-                    achados.append({"nivel": nivel, "id": grupo["id"], "palavra": p, "url": url,
-                                    "trecho": re.sub(r"\s+", " ", trecho).strip()})
+            encontrou_palavra = False
+            for url, texto, norm in paginas_validas:
+                for m in regex.finditer(norm):
+                    if _contexto_tem_excecao(norm, m.start(), m.end(), excecoes):
+                        continue
+                    trecho = re.sub(r"\s+", " ", texto[max(0, m.start() - 60): m.end() + 60]).strip()
+                    chave = (grupo["id"], p.lower())
+                    if chave not in vistos:
+                        vistos.add(chave)
+                        achados.append({
+                            "nivel": nivel,
+                            "id": grupo["id"],
+                            "palavra": p,
+                            "url": url,
+                            "trecho": trecho,
+                            "descricao": grupo.get("descricao", ""),
+                            "referencia_internacional": eh_ref_int,
+                        })
+                    encontrou_palavra = True
+                    break
+                if encontrou_palavra:
                     break
     return achados
 
 
 def _limite_ticket_elevado():
-    """Lê o valor de 'preço mediano acima de R$ 10.000' do policies.json."""
-    for g in config("policies")["restritos"]:
+    """Lê ticket_elevado_limite do policies.json (hipótese do time: R$ 10.000)."""
+    pol = config("policies")
+    if isinstance(pol.get("ticket_elevado_limite"), (int, float)):
+        return float(pol["ticket_elevado_limite"])
+    for g in pol.get("restritos", []):
         if g["id"] == "ticket_elevado":
             m = re.search(r"R\$\s*([\d.]+)", g.get("regra", ""))
             if m:
                 return float(m.group(1).replace(".", ""))
-    return None
+    return 10000.0
 
 
 def avaliar_politica(s, paginas_texto):
     """
-    Decide ok | revisao_humana | bloqueado.
-    - Bloqueio SÓ com a categoria 'proibido' validada pela IA (trecho conferido).
-    - Sem IA, palavras candidatas levam no máximo a 'revisao_humana'.
-    Devolve {nivel_risco, criterio, alertas, candidatos, observacoes}.
+    Fluxo completo de política de produtos Appmax:
+    1. Candidatos por palavra-chave (com fronteira \\b, sem acento, ignorando blog/rodapé).
+    2. Exclusão de falsos positivos conhecidos (excecoes do policies.json).
+    3. Classificação validada pela IA (categoria_risco + vende + item_isolado + trecho literal).
+    4. Regras especiais do time (veículos, joias sem doc, referência internacional, uso_nome_appmax,
+       ticket elevado, item isolado, artigo de blog onde vende='nao').
+    5. Se houver mais de um achado, vale o mais grave (bloqueado > restrito > zona_cinzenta > ok).
+    6. Candidatos descartados pela IA viram limitação legível sem afetar a nota.
+    Devolve {nivel_risco, criterio, alertas, candidatos, observacoes, politica_achados, politica_evidencias}.
     """
     candidatos = candidatos_politica(paginas_texto)
+    regras_mapa = _mapa_regras_politica()
+
     cat = V(s, "categoria_risco") or {}
-    cat_valor = cat.get("valor") if isinstance(cat, dict) else None
-    cat_id = cat.get("id_politica") if isinstance(cat, dict) else None
+    cat_valor = str(cat.get("valor") or "").strip().lower() if isinstance(cat, dict) else ""
+    cat_id = str(cat.get("id_politica") or "").strip() if isinstance(cat, dict) and cat.get("id_politica") else None
+    vende_raw = str(cat.get("vende") or "sim").strip().lower() if isinstance(cat, dict) else "sim"
+    vende = "nao" if vende_raw in ("nao", "não", "false", "no") else ("incerto" if vende_raw in ("incerto", "duvida", "dúvida", "desconhecido") else "sim")
+    item_isolado = str(cat.get("item_isolado") or "").strip() if isinstance(cat, dict) and cat.get("item_isolado") else ""
     ev_cat = E(s, "categoria_risco")
-    alertas, obs = [], []
 
-    def alerta(texto, ev):
-        alertas.append({"alerta": texto, "fonte": ev.get("fonte", "site"), "url": ev.get("url", ""), "trecho": ev.get("trecho", "")})
+    achados = []  # [{nivel_risco, nivel_criterio, id, frase, ev}]
+    obs = []
 
-    # Contradição do kit: veículos são proibidos E restritos -> zona cinzenta.
-    ids_veiculo = {"veiculos_automotores", "veiculos"}
+    def add_achado(nivel_risco, nivel_criterio, regra_id, frase, ev):
+        achados.append({
+            "nivel_risco": nivel_risco,
+            "nivel_criterio": nivel_criterio,
+            "id": regra_id or "politica",
+            "frase": frase,
+            "ev": ev or {"fonte": "site", "url": "", "trecho": ""},
+        })
 
-    if cat_valor == "proibido" and ev_cat:
-        if cat_id in ids_veiculo:
-            alerta("Veículos: o kit lista como proibido e como restrito (contradição) → revisão humana", ev_cat[0])
-            nivel_risco, crit = "revisao_humana", criterio(4, f"zona cinzenta: veículos ({cat_id})", ev_cat)
-        else:
-            alerta(f"Categoria PROIBIDA confirmada ({cat_id or 'sem id'})", ev_cat[0])
-            nivel_risco, crit = "bloqueado", criterio(5, f"categoria proibida com trecho comprovando ({cat_id})", ev_cat)
-    elif cat_valor == "restrito" and ev_cat:
-        alerta(f"Categoria restrita ({cat_id or 'sem id'}): exige análise prévia", ev_cat[0])
-        nivel_risco, crit = "revisao_humana", criterio(4, f"categoria restrita ({cat_id})", ev_cat)
-    elif cat_valor == "zona_cinzenta" and ev_cat:
-        alerta(f"Zona cinzenta ({cat_id or 'sem id'}): revisar política", ev_cat[0])
-        nivel_risco, crit = "revisao_humana", criterio(3, f"zona cinzenta ({cat_id})", ev_cat)
+    def _desc_regra(rid):
+        if rid and rid in regras_mapa:
+            return regras_mapa[rid][1].get("descricao", rid)
+        return _ROTULOS_CURTOS_POLITICA.get(rid or "", "item da política")
+
+    # 3 e 4. Avaliar classificação validada pela IA (exige ev_cat literal)
+    if cat_valor in ("proibido", "restrito", "zona_cinzenta") and ev_cat:
+        ev0 = ev_cat[0]
+        regra_info = regras_mapa.get(cat_id) if cat_id else None
+        eh_ref_int = bool(regra_info and regra_info[2])
+        regra_dict = regra_info[1] if regra_info else {}
+        desc = _desc_regra(cat_id)
+
+        if vende == "nao":
+            # Loja apenas cita o tema (ex.: artigo de blog contra anabolizantes), não vende.
+            obs.append(f"Menção relacionada a '{_ROTULOS_CURTOS_POLITICA.get(cat_id or '', 'item sensível')}' encontrada, mas a loja não vende este item.")
+        elif cat_id == "uso_nome_appmax" or regra_dict.get("nunca_bloquear_auto"):
+            add_achado(
+                "revisao_humana", 3, "uso_nome_appmax",
+                "Revisão humana: uso do nome Appmax — confirmar se a parceria existe.",
+                ev0,
+            )
+        elif cat_id in ("veiculos_automotores", "veiculos_contradicao") or regra_dict.get("tratar_como_zona_cinzenta_contradicao"):
+            add_achado(
+                "revisao_humana", 3, cat_id or "veiculos_automotores",
+                "Revisão humana: vende veículos automotores (o kit lista veículos como proibidos e como restritos; tratado como zona cinzenta).",
+                ev0,
+            )
+        elif cat_id == "joias_arte_sem_doc" or regra_dict.get("tratar_como_zona_cinzenta_por_doc"):
+            add_achado(
+                "revisao_humana", 3, "joias_arte_sem_doc",
+                "Revisão humana: joias, pedras preciosas ou arte; não dá para verificar a documentação de origem e fiscal pelo site.",
+                ev0,
+            )
+        elif eh_ref_int:
+            add_achado(
+                "revisao_humana", 3, cat_id,
+                f"Revisão humana: {desc} (referência internacional; para lojas brasileiras, tratado como zona cinzenta).",
+                ev0,
+            )
+        elif cat_valor == "proibido":
+            if vende == "incerto":
+                add_achado(
+                    "revisao_humana", 3, cat_id or "proibido_incerto",
+                    f"Revisão humana: possível item proibido ({desc}), mas o site não permite confirmar se a loja vende.",
+                    ev0,
+                )
+            elif item_isolado:
+                add_achado(
+                    "bloqueado", 5, cat_id or "proibido",
+                    f"Bloqueado: item isolado: {item_isolado}; o restante do catálogo é permitido (política: {desc}).",
+                    ev0,
+                )
+            else:
+                add_achado(
+                    "bloqueado", 5, cat_id or "proibido",
+                    f"Bloqueado: vende item proibido (política: {desc}).",
+                    ev0,
+                )
+        elif cat_valor == "restrito":
+            add_achado(
+                "revisao_humana", 4, cat_id or "restrito",
+                f"Revisão humana: categoria restrita ({desc}) — só com análise prévia.",
+                ev0,
+            )
+        else:  # zona_cinzenta
+            add_achado(
+                "revisao_humana", 3, cat_id or "zona_cinzenta",
+                f"Revisão humana: zona cinzenta ({desc}) — conferir manualmente.",
+                ev0,
+            )
+
     elif cat_valor == "permitido" and ev_cat:
-        visadas = _contem_algum(texto_categorias(s), ["eletrônicos", "eletronicos", "celulares", "celular", "games", "informática"])
-        nivel = 2 if visadas else 0
-        nivel_risco = "ok"
-        crit = criterio(nivel, "categoria permitida (IA, trecho conferido)" + (f"; histórico de contestação: {', '.join(visadas)}" if visadas else ""), ev_cat)
-        if candidatos:
-            obs.append("Palavras candidatas da política encontradas, mas a IA classificou como permitido: "
-                       + "; ".join(f"'{c['palavra']}' ({c['id']})" for c in candidatos[:6]))
-    else:
-        # Sem classificação válida da IA: só palavras-chave (candidatos).
-        if candidatos:
-            nivel_risco = "revisao_humana"
-            ev = [{"fonte": "site", "url": c["url"], "trecho": c["trecho"], "data": ""} for c in candidatos[:4]]
-            crit = criterio(3, "palavras candidatas da política SEM confirmação da IA → revisão humana: "
-                            + ", ".join(f"'{c['palavra']}' ({c['nivel']}/{c['id']})" for c in candidatos[:6]), ev)
-            for c in candidatos[:5]:
-                alerta(f"Candidato a {c['nivel']} ({c['id']}): palavra '{c['palavra']}' — confirmar manualmente",
-                       {"fonte": "site", "url": c["url"], "trecho": c["trecho"]})
-        elif texto_suficiente(s):
-            nivel_risco = "ok"
-            crit = criterio(0, "nenhuma palavra-chave da política encontrada (sem confirmação da IA)", E(s, "titulo"))
-        else:
-            nivel_risco = "ok"
-            crit = criterio(None, "texto insuficiente para avaliar a categoria de produto")
+        # Registra candidatos descartados pela IA em linguagem legível, sem afetar a nota
+        for c in candidatos[:6]:
+            if c["id"] == "uso_nome_appmax":
+                continue  # Appmax tem checagem própria abaixo
+            rot_curto = _ROTULOS_CURTOS_POLITICA.get(c["id"], "item da política")
+            obs.append(f"A palavra '{c['palavra']}' foi checada e não indica {rot_curto} proibido.")
 
-    # Ticket elevado (restrito por regra de preço)
+    else:
+        # Sem classificação válida da IA: palavras-chave NUNCA bloqueiam -> no máximo revisao_humana
+        for c in candidatos[:5]:
+            ev_c = {"fonte": "site", "url": c["url"], "trecho": c["trecho"], "data": ""}
+            if c["id"] == "uso_nome_appmax":
+                add_achado(
+                    "revisao_humana", 3, "uso_nome_appmax",
+                    "Revisão humana: uso do nome Appmax — confirmar se a parceria existe.",
+                    ev_c,
+                )
+            elif c["id"] == "joias_arte_sem_doc":
+                add_achado(
+                    "revisao_humana", 3, "joias_arte_sem_doc",
+                    "Revisão humana: joias, pedras preciosas ou arte; não dá para verificar a documentação de origem e fiscal pelo site.",
+                    ev_c,
+                )
+            elif c["id"] in ("veiculos_automotores", "veiculos_contradicao"):
+                add_achado(
+                    "revisao_humana", 3, c["id"],
+                    "Revisão humana: possível venda de veículos automotores (o kit lista como proibidos e restritos; tratado como zona cinzenta).",
+                    ev_c,
+                )
+            elif c["nivel"] == "restrito":
+                add_achado(
+                    "revisao_humana", 4, c["id"],
+                    f"Revisão humana: possível categoria restrita ({c['descricao']}) pela palavra '{c['palavra']}' — confirmar manualmente.",
+                    ev_c,
+                )
+            else:
+                add_achado(
+                    "revisao_humana", 3, c["id"],
+                    f"Revisão humana: candidato a {c['nivel'].replace('_', ' ')} ({c['descricao']}) pela palavra '{c['palavra']}' — confirmar manualmente.",
+                    ev_c,
+                )
+
+    # Checagem garantida de menção à Appmax mesmo quando IA classificou outra categoria
+    ids_ja_achados = {a["id"] for a in achados}
+    if "uso_nome_appmax" not in ids_ja_achados:
+        cand_appmax = next((c for c in candidatos if c["id"] == "uso_nome_appmax"), None)
+        if cand_appmax:
+            add_achado(
+                "revisao_humana", 3, "uso_nome_appmax",
+                "Revisão humana: uso do nome Appmax — confirmar se a parceria existe.",
+                {"fonte": "site", "url": cand_appmax["url"], "trecho": cand_appmax["trecho"], "data": ""},
+            )
+
+    # Ticket elevado (restrito por regra de preço mediano — hipótese do time em policies.json)
     limite = _limite_ticket_elevado()
     mediana = (V(s, "precos") or {}).get("mediana")
-    if limite and mediana and mediana > limite:
-        ev = E(s, "precos")[0]
-        alerta(f"Ticket elevado: preço mediano R$ {mediana:,.2f} acima de R$ {limite:,.0f} (restrito)", ev)
-        if nivel_risco == "ok":
-            nivel_risco = "revisao_humana"
-            crit = criterio(4, "ticket elevado (restrito)", E(s, "precos"))
+    if limite and mediana and mediana > limite and "ticket_elevado" not in ids_ja_achados:
+        ev_p = (E(s, "precos") or [{"fonte": "site", "url": "", "trecho": f"mediana R$ {mediana:,.2f}"}])[0]
+        add_achado(
+            "revisao_humana", 4, "ticket_elevado",
+            f"Revisão humana: ticket elevado (preço mediano R$ {mediana:,.2f}, acima do limite de R$ {limite:,.0f}; hipótese do time).",
+            ev_p,
+        )
 
-    return {"nivel_risco": nivel_risco, "criterio": crit, "alertas": alertas,
-            "candidatos": candidatos, "observacoes": obs}
+    # 5. Regra final: se houver mais de um achado, vale o mais grave
+    alertas = []
+    if achados:
+        achados.sort(key=lambda a: (2 if a["nivel_risco"] == "bloqueado" else 1, a["nivel_criterio"]), reverse=True)
+        pior = achados[0]
+        nivel_risco = pior["nivel_risco"]
+        evs_crit = [a["ev"] for a in achados[:4] if a.get("ev")]
+        crit = criterio(pior["nivel_criterio"], pior["frase"], evs_crit)
+        for a in achados:
+            ev = a["ev"]
+            alertas.append({
+                "alerta": a["frase"],
+                "fonte": ev.get("fonte", "site"),
+                "url": ev.get("url", ""),
+                "trecho": ev.get("trecho", ""),
+                "id_politica": a["id"],
+            })
+        politica_achados = " | ".join(f"{a['id']}: {a['frase']}" for a in achados)
+        politica_evidencias = " | ".join(
+            f"\"{a['ev'].get('trecho', '')[:160]}\" ({a['ev'].get('url', '')})"
+            for a in achados
+            if a["ev"].get("trecho") or a["ev"].get("url")
+        )
+    else:
+        nivel_risco = "ok"
+        politica_achados = ""
+        politica_evidencias = ""
+        if cat_valor == "permitido" and ev_cat:
+            visadas = _contem_algum(texto_categorias(s), ["eletrônicos", "eletronicos", "celulares", "celular", "games", "informática"])
+            nivel = 2 if visadas else 0
+            crit = criterio(
+                nivel,
+                "categoria permitida (IA, trecho conferido)" + (f"; histórico de contestação: {', '.join(visadas)}" if visadas else ""),
+                ev_cat,
+            )
+        elif cat_valor in ("proibido", "restrito", "zona_cinzenta") and vende == "nao":
+            crit = criterio(0, "menção encontrada mas loja não vende o item", ev_cat)
+        elif texto_suficiente(s):
+            crit = criterio(0, "nenhuma palavra-chave da política encontrada", E(s, "titulo"))
+        else:
+            crit = criterio(None, "texto insuficiente para avaliar a categoria de produto")
+
+    return {
+        "nivel_risco": nivel_risco,
+        "criterio": crit,
+        "alertas": alertas,
+        "candidatos": candidatos,
+        "observacoes": obs,
+        "politica_achados": politica_achados,
+        "politica_evidencias": politica_evidencias,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1030,28 +1288,29 @@ def _parsear_sinal_fit(sinal_str):
     chave, pts, trecho, fonte = m.group(1), int(m.group(2)), m.group(3).strip(), (m.group(4) or "").strip()
     rotulo = _SINAL_ROTULOS.get(chave, chave.replace("_", " ").capitalize())
 
-    # Montar chip curto e editorial (ex.: "“10% OFF no Pix”" quando há citação específica útil)
+    # Montar chip curto e editorial (ex.: "“10% OFF no Pix”" quando há citação específica limpa)
     chip = rotulo
     if chave == "desconto_pix":
-        m_pct = re.search(r"(\d{1,2}\s*%\s*(?:de\s*desconto|off)[^,.;\n]{0,20}|\bpix[^,.;\n]{0,20}\d{1,2}\s*%)", trecho, re.I)
+        m_pct = re.search(
+            r"(?:\d{1,2}\s*%\s*(?:de\s*desconto|off)\s*(?:no|com|em|via)?\s*pix|pix\s*(?:com\s*)?\d{1,2}\s*%\s*(?:de\s*desconto|off)?)",
+            trecho,
+            re.I,
+        )
         if m_pct:
-            chip = f"“{m_pct.group(0).strip()}”"
+            chip = f"“{re.sub(r'\s+', ' ', m_pct.group(0)).strip()}”"
     elif chave == "parcelamento_longo":
         m_parc = re.search(r"(?:at[ée]\s*)?\d{1,2}\s*x(?:\s*sem juros)?", trecho, re.I)
         if m_parc:
-            chip = f"“{m_parc.group(0).strip()}”"
+            chip = f"“{re.sub(r'\s+', '', m_parc.group(0)).replace('x', 'x ').strip()}”"
     elif chave == "plataforma_integravel":
-        m_plat = re.search(r"(VTEX|Shopify|Nuvemshop|Tray|Magento|WooCommerce|Loja Integrada|Salesforce|Wix)", trecho, re.I)
+        plat_map = {
+            "vtex": "VTEX", "shopify": "Shopify", "nuvemshop": "Nuvemshop", "tray": "Tray",
+            "magento": "Magento", "woocommerce": "WooCommerce", "loja integrada": "Loja Integrada",
+            "salesforce": "Salesforce Commerce", "wix": "Wix",
+        }
+        m_plat = re.search(r"(vtex|shopify|nuvemshop|tray|magento|woocommerce|loja integrada|salesforce|wix)", trecho, re.I)
         if m_plat:
-            chip = f"Plataforma {m_plat.group(1)}"
-    elif chave == "tem_planos_ou_clube":
-        curto = re.sub(r"\s+", " ", trecho)[:34].strip(" .,-|")
-        if curto:
-            chip = f"“{curto}”"
-    elif chave == "marketplace_multivendedor":
-        curto = re.sub(r"\s+", " ", trecho)[:34].strip(" .,-|")
-        if curto and not curto.lower().startswith("ícone"):
-            chip = f"“{curto}”"
+            chip = f"Plataforma {plat_map.get(m_plat.group(1).lower(), m_plat.group(1))}"
 
     return {
         "chave": chave,

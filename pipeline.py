@@ -101,11 +101,15 @@ def montar_sinais(det, ia, externos):
             else:
                 s["politicas"] = {"valor": extras, "evidencias": [_ev_ia(pol_ia, data)]}
     da_ia("categoria_risco", "categoria_risco", sobrescrever=True)
-    # categoria_risco guarda também o id da política
+    # categoria_risco guarda também id_politica, vende (sim|nao|incerto) e item_isolado
     if "categoria_risco" in s and isinstance(dados.get("categoria_risco"), dict):
         cr = dados["categoria_risco"]
-        s["categoria_risco"]["valor"] = {"valor": str(cr.get("valor", "")).strip().lower(),
-                                         "id_politica": cr.get("id_politica")}
+        s["categoria_risco"]["valor"] = {
+            "valor": str(cr.get("valor", "")).strip().lower(),
+            "id_politica": cr.get("id_politica"),
+            "vende": str(cr.get("vende") or "sim").strip().lower(),
+            "item_isolado": cr.get("item_isolado"),
+        }
     # listas (cada item com trecho conferido)
     for campo, nome in (("sinais_suspeitos", "sinais_suspeitos"), ("duvidas_suporte_esperadas", "duvidas_suporte")):
         itens = dados.get(campo) or []
@@ -241,17 +245,33 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
     ia = {"status_ia": "desligada", "motivo": "IA desligada nesta execução", "dados": {},
           "descartados": [], "alertas_injecao": [], "modelo": "", "versao_prompt": analyzer.VERSAO_PROMPT}
 
+    # Passa os candidatos de política (Etapas 1-2) para a IA avaliar no contexto do catálogo, sem poluir `det`
+    cands_pol = scoring.candidatos_politica(textos_completos)
+    det_para_ia = dict(det)
+    if cands_pol:
+        det_para_ia["candidatos_politica"] = {
+            "valor": [
+                {
+                    "id_politica": c["id"],
+                    "nivel_regra": c["nivel"],
+                    "palavra": c["palavra"],
+                    "trecho": c["trecho"][:160],
+                }
+                for c in cands_pol[:10]
+            ]
+        }
+
     if usar_externas and usar_ia:
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             fut_ext = pool.submit(coletar_externos, info, det)
-            fut_ia = pool.submit(analyzer.extract_signals, r["url_normalizada"], textos_ia, det)
+            fut_ia = pool.submit(analyzer.extract_signals, r["url_normalizada"], textos_ia, det_para_ia)
             externos, fontes_ext, lim_ext, alertas_ext = fut_ext.result()
             ia = fut_ia.result()
     else:
         if usar_externas:
             externos, fontes_ext, lim_ext, alertas_ext = coletar_externos(info, det)
         if usar_ia:
-            ia = analyzer.extract_signals(r["url_normalizada"], textos_ia, det)
+            ia = analyzer.extract_signals(r["url_normalizada"], textos_ia, det_para_ia)
 
     limitacoes += lim_ext
     alertas += alertas_ext
@@ -308,6 +328,8 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
         "cobertura": cobertura,
         "confianca": confianca,
         "nivel_risco": politica["nivel_risco"],
+        "politica_achados": politica.get("politica_achados", ""),
+        "politica_evidencias": politica.get("politica_evidencias", ""),
         "squad": squad,
         "justificativa_squad": justificativa,
         "produtos_ordenados": fit,

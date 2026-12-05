@@ -67,3 +67,50 @@ Ver `docs/fontes.md` (tabela com acesso, limites, termos e confiança de cada fo
 |---|---|---|---|
 | | | | |
 | | | | |
+
+## Política de produtos: decisões do time
+
+A classificação de risco por política de produtos segue as páginas oficiais **"Produtos proibidos"** e **"Produtos restritos"** do kit do hackathon (configuradas em `config/policies.json` e aplicadas em `scoring.py`, `prompts/extracao.md` e `analyzer.py`). A lista oficial é exemplificativa: a classificação do Raio-X 360 serve como triagem auditável e não substitui a decisão final de risco/compliance da Appmax.
+
+### Fluxo de decisão em 6 etapas
+1. **Candidatos por palavra-chave:** busca com fronteira de palavra (`\b`), sem acentos e em minúsculas sobre o conteúdo visível do site, ignorando páginas de blog/artigos/notícias e blocos jurídicos/rodapé. **A palavra-chave sozinha nunca bloqueia** — apenas marca candidato para análise contextual.
+2. **Exclusões (falsos positivos conhecidos):** termos em contextos claramente inofensivos configurados em `excecoes` (ex.: "armário", "armazém", "armador" para `armas`; "semijoia", "bijuteria", "folheado", "banhado" para `joias_arte_sem_doc`; "sorteio de brinde" para `mmn_apostas`) são descartados antes de virar candidato.
+3. **Classificação contextual pela IA:** o prompt de extração recebe a política oficial completa e os candidatos encontrados e devolve `categoria_risco` (`permitido | zona_cinzenta | restrito | proibido`), `id_politica`, `vende` (`sim | nao | incerto`), `item_isolado` (quando aplicável), `evidencia` (trecho literal) e `url`.
+4. **Validação literal da evidência:** todo trecho citado pela IA precisa existir literalmente no texto coletado (`analyzer.py`). Citação inexistente é descartada e registrada nas limitações (*"Citação da IA descartada"*).
+5. **Regra final (vale o achado mais grave):**
+   - `proibido` + `vende = sim` + trecho validado → **`bloqueado`** (nível 5/5 no critério `politica_produtos`, sai da prospecção automática e vai para o fim da fila dos analisáveis).
+   - `proibido` + `vende = incerto` (ou sem IA) → **`revisao_humana`** (nível 3/5), nunca bloqueio automático.
+   - `restrito` → **`revisao_humana`** (nível 4/5, exige análise prévia).
+   - `zona_cinzenta` (inclui referência internacional para lojas brasileiras) → **`revisao_humana`** (nível 3/5).
+   - `ok` → categoria permitida (nível 0/5; ou 2/5 para eletrônicos/celulares/informática por histórico de contestação/chargeback).
+6. **Transparência de candidatos descartados:** palavras-chave checadas e descartadas (ex.: `"colágeno"` em cosméticos) não poluem os alertas e viram nota legível nas limitações (*"A palavra 'colágeno' foi checada e não indica suplemento proibido."*).
+
+### Decisões para casos especiais e fronteiras
+
+| Tema / Caso especial | Decisão adotada pelo time | Nível de saída | Justificativa |
+|---|---|---|---|
+| **Veículos automotores (carros, motos)** | Zona cinzenta | `revisao_humana` (3/5) | O próprio kit oficial cita "veículos automotores" em proibidos e "veículos como motos, carros e patinetes" em restritos; na contradição, sinalizamos zona cinzenta com evidência para revisão humana. |
+| **Patinete elétrico e bike elétrica** | Restrito (`veiculos`) | `revisao_humana` (4/5) | Categoria restrita sujeita a análise prévia. |
+| **Peças, acessórios e miniaturas automotivas** | Permitido | `ok` (0/5) | A loja vende peças/acessórios, não o veículo em si. |
+| **Ticket médio elevado (ex.: máquinas industriais)** | Restrito (`ticket_elevado`) | `revisao_humana` (4/5) | **Hipótese do time:** limiar configurável `ticket_elevado_limite = R$ 10.000` em `config/policies.json` (ou oferta explícita de máquinas de grande porte/industriais), por não haver valor fixo na política. |
+| **Semijoias, bijuterias, folheados e prata comum** | Permitido | `ok` (0/5) | Não se enquadram na proibição de joias/metais preciosos sem documentação fiscal. |
+| **Ouro, diamantes, pedras preciosas, antiguidades e arte** | Zona cinzenta (`joias_arte_sem_doc`) | `revisao_humana` (3/5) | A proibição oficial se aplica a itens *sem documentação de origem e fiscal*, o que não é verificável apenas pelo site; exige conferência documental humana. |
+| **Medicamentos, farmácia, anabolizantes, hormônios e CBD** | Proibido (`drogas_medicamentos`) | `bloqueado` (5/5) | Proibição direta (com `vende = sim` e trecho validado). |
+| **Dermocosméticos (ex.: colágeno, "equilíbrio hormonal" em cosmético)** | Permitido | `ok` (0/5) | Uso cosmético regular; quando uma palavra-chave dispara (ex.: `"colágeno"`), é checada e registrada nas limitações. |
+| **Suplementos, nutracêuticos (whey, creatina, termogênico) e chás com alegação** | Zona cinzenta (`suplementos_nutraceuticos`) | `revisao_humana` (3/5) | **Referência internacional:** não é bloqueio automático para lojas brasileiras, mas pede revisão por risco regulatório/alegações. |
+| **Alegações milagrosas/extremas ("emagreça 10 kg em 7 dias", "cura garantida")** | Proibido (`promessas_impossiveis`) | `bloqueado` (5/5) | Proibição direta independente do nicho. |
+| **Alimentos comuns (café, chocolate, doces, temperos)** | Permitido | `ok` (0/5) | Sem alegação terapêutica ou risco regulatório da política internacional. |
+| **Airsoft, réplicas e simulacros de arma** | Proibido (`armas`) | `bloqueado` (5/5) | Réplicas de armas estão explicitamente na lista de proibidos. |
+| **Facas de cozinha / cutelaria doméstica** | Permitido | `ok` (0/5) | Utensílio doméstico comum, filtrado por exceções e contexto. |
+| **Itens táticos/militarismo ambíguos** | Zona cinzenta | `revisao_humana` (3/5) | Sem evidência clara de arma/réplica, encaminhado para checagem humana. |
+| **Falsificação, réplica, "primeira linha", "AAA", "inspired"** | Proibido (`falsificacao_pi`) | `bloqueado` (5/5) | Violação explícita de propriedade intelectual. |
+| **Revendedora multimarcas de marcas famosas** | Permitido (com nota) ou Zona cinzenta (`marcas_famosas`) | `ok` ou `revisao_humana` (3/5) | Para lojas brasileiras, não bloqueia automaticamente; quando há suspeita de falta de autorização oficial, sinaliza revisão humana pela referência internacional. |
+| **Conteúdo sexual explícito / acompanhantes** | Proibido (`conteudo_sexual`) | `bloqueado` (5/5) | Proibição direta. |
+| **Sex shop / bem-estar íntimo / lingerie sem conteúdo explícito** | Zona cinzenta (`produtos_adultos`) | `revisao_humana` (3/5) | **Referência internacional:** sinalizado para revisão humana sem bloqueio automático. |
+| **Venenos e agrotóxicos vs inflamáveis/químicos industriais** | Venenos/agrotóxicos: Proibido; inflamáveis/químicos industriais: Zona cinzenta | `bloqueado` (5/5) / `revisao_humana` (3/5) | Venenos e agrotóxicos são proibidos na regra BR; demais materiais perigosos seguem a referência internacional como zona cinzenta. |
+| **Venda direta/consultoras (ganho por venda) vs MMN/pirâmide (recrutamento em níveis)** | Consultora por venda: Permitido; MMN/pirâmide: Proibido (`mmn_apostas`) | `ok` (0/5) / `bloqueado` (5/5) | Diferenciamos modelo legítimo de revenda da estrutura de recrutamento em níveis. |
+| **Sorteio promocional de brinde vs rifa/bilhete pago/bolão/aposta** | Sorteio de brinde: Permitido; rifa/aposta: Proibido (`mmn_apostas`) | `ok` (0/5) / `bloqueado` (5/5) | Promoção comercial gratuita não viola a regra de sorteios não regulamentados pagos. |
+| **Parcelamento/crediário próprio vs empréstimo/quitação de dívidas/limpa nome** | Parcelamento: Permitido; serviços financeiros: Proibido (`servicos_financeiros`) | `ok` (0/5) / `bloqueado` (5/5) | Meios de pagamento normais do e-commerce são ignorados; oferta de crédito/quitação bloqueia. |
+| **Menção à Appmax ("parceiro oficial Appmax", etc.)** | **Sempre** revisão humana (`uso_nome_appmax`) | `revisao_humana` (3/5) | **Nunca bloqueia automaticamente:** só a própria Appmax consegue confirmar se existe parceria ou contrato ativo com a loja. |
+| **Item proibido isolado em catálogo majoritariamente permitido** | Bloqueado com aviso específico | `bloqueado` (5/5) | Mantém o bloqueio preventivo, mas destaca no alerta: *"item isolado: [nome]; o restante do catálogo é permitido"*, permitindo negociação/remoção pontual pelo time comercial. |
+| **Termo proibido em artigo de blog ou texto informativo (`vende = nao`)** | Permitido | `ok` (0/5) | URLs de blog/artigos são ignoradas nos candidatos e menções sem intenção de venda não geram bloqueio. |

@@ -35,6 +35,8 @@ CAMPOS = [
     "id", "url_original", "url_normalizada", "status", "motivo_erro",
     "segmento", "potencial", "risco", "cobertura", "confianca",
     "nivel_risco",            # ok | revisao_humana | bloqueado
+    "politica_achados",       # "id: frase | id: frase"
+    "politica_evidencias",    # "trecho (url) | trecho (url)"
     "squad", "justificativa_squad",
     "produtos_ordenados",     # lista: [{"produto", "pontos", "sinais"}]
     "pontos_suporte",         # lista: [{"ponto", "tipo": "fato|hipotese", "evidencia"}]
@@ -54,6 +56,8 @@ def resultado_vazio(id_linha, url_original):
         "id": id_linha,
         "url_original": url_original,
         "motivo_erro": "",
+        "politica_achados": "",
+        "politica_evidencias": "",
         "produtos_ordenados": [],
         "pontos_suporte": [],
         "alertas": [],
