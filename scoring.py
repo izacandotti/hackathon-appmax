@@ -440,17 +440,72 @@ def nivel_por_criterio(s, fit, politica):
     # --- politica_produtos
     ris["politica_produtos"] = politica["criterio"]
 
-    # --- reputacao
+    # --- reputacao (Procon-SP + Reclame Aqui + Consumidor.gov.br com foco em taxa de resolução e satisfação)
     procon = V(s, "procon") or {}
     ra = V(s, "reclame_aqui") or {}
+    cg = V(s, "consumidor_gov") or {}
+    ra_tem_dados = ra.get("status_coleta") in ("ok", "manual") and (
+        ra.get("taxa_resolvidas_pct") is not None
+        or ra.get("nota_geral") is not None
+        or (ra.get("classificacao") and ra.get("classificacao") != "desconhecido")
+    )
     if procon.get("encontrado"):
         ris["reputacao"] = criterio(5, "presente na lista Procon-SP 'Evite esses Sites'", E(s, "procon"))
-    elif ra.get("status"):
-        mapa = {"RA1000": 0, "ÓTIMO": 0, "OTIMO": 0, "BOM": 0, "REGULAR": 1, "RUIM": 4, "NÃO RECOMENDADA": 4, "NAO RECOMENDADA": 4}
-        nivel = mapa.get(str(ra["status"]).upper())
-        ris["reputacao"] = criterio(nivel, f"Reclame Aqui: {ra['status']}" if nivel is not None else f"Reclame Aqui sem índice ({ra['status']})", E(s, "reclame_aqui"))
+    elif ra_tem_dados:
+        sol = _num(ra.get("taxa_resolvidas_pct"))
+        resp = _num(ra.get("taxa_respondidas_pct"))
+        cls_ra = str(ra.get("classificacao") or "").upper()
+        if cls_ra in ("RUIM", "NÃO RECOMENDADA", "NAO RECOMENDADA") or (sol is not None and sol < 50):
+            nivel = 4
+        elif (sol is not None and sol < 65) or (resp is not None and resp < 70):
+            nivel = 3
+        elif sol is not None and sol < 75:
+            nivel = 2
+        elif (sol is not None and sol >= 85) or cls_ra in ("RA1000", "ÓTIMO", "OTIMO"):
+            nivel = 0
+        elif (sol is not None and sol >= 75) or cls_ra in ("BOM", "REGULAR"):
+            nivel = 1
+        else:
+            nivel = None
+        detalhes = []
+        if cls_ra and cls_ra != "DESCONHECIDO":
+            detalhes.append(cls_ra)
+        if sol is not None:
+            detalhes.append(f"resolvidas {sol}%")
+        if resp is not None:
+            detalhes.append(f"respondidas {resp}%")
+        if ra.get("nota_geral") is not None:
+            detalhes.append(f"nota {ra['nota_geral']}/10")
+        ris["reputacao"] = criterio(
+            nivel,
+            f"Reclame Aqui ({', '.join(detalhes)})" if detalhes else "Reclame Aqui sem índice suficiente",
+            E(s, "reclame_aqui"),
+        )
+    elif cg.get("encontrado") and (cg.get("total_reclamacoes") or 0) >= 5:
+        sol = _num(cg.get("taxa_resolvidas_pct"))
+        sat = _num(cg.get("satisfacao_1_5"))
+        resp = _num(cg.get("taxa_respondidas_pct"))
+        if sol is not None:
+            if sol < 45 or (sat is not None and sat < 1.8 and sol < 60):
+                nivel = 4
+            elif sol < 60 or (resp is not None and resp < 65):
+                nivel = 3
+            elif sol < 75 or (resp is not None and resp < 80):
+                nivel = 2
+            elif sol >= 85 and (sat is None or sat >= 2.8) and (resp is None or resp >= 90):
+                nivel = 0
+            else:
+                nivel = 1
+            ris["reputacao"] = criterio(
+                nivel,
+                f"Consumidor.gov.br ({cg.get('empresa')}, {cg.get('periodo')}): "
+                f"taxa de solução {sol}%, satisfação {sat}/5, respondidas {resp}% ({cg.get('total_reclamacoes')} reclamações)",
+                E(s, "consumidor_gov"),
+            )
+        else:
+            ris["reputacao"] = criterio(None, "Consumidor.gov.br sem taxa de solução publicada", E(s, "consumidor_gov"))
     else:
-        ris["reputacao"] = criterio(None, "reputação não verificada (ausência no Procon não prova boa reputação)")
+        ris["reputacao"] = criterio(None, "reputação externa não verificada (Reclame Aqui indisponível e sem registro no Consumidor.gov.br/Procon-SP)")
 
     # --- seguranca_confiabilidade
     idade = V(s, "idade_dominio_meses")
@@ -673,7 +728,159 @@ def pontos_suporte(s):
         if isinstance(d, dict):
             add(f"Dúvida esperada: {d.get('tema')} — {d.get('por_que', '')}", "hipotese",
                 f"\"{str(d.get('evidencia'))[:120]}\" ({d.get('url')})")
+
+    # Sinais de opinião do cliente / pós-venda (Reclame Aqui e Consumidor.gov.br)
+    ra = V(s, "reclame_aqui") or {}
+    cg = V(s, "consumidor_gov") or {}
+    if ra.get("status_coleta") in ("ok", "manual") and _num(ra.get("taxa_resolvidas_pct")) is not None:
+        sol_ra = _num(ra.get("taxa_resolvidas_pct"))
+        if sol_ra < 75:
+            add(f"Reclame Aqui com taxa de resolução baixa ({sol_ra}%): atenção redobrada para chargeback e suporte", "fato", E(s, "reclame_aqui"))
+        elif sol_ra >= 85:
+            add(f"Reclame Aqui com boa taxa de resolução ({sol_ra}%)", "fato", E(s, "reclame_aqui"))
+    elif cg.get("encontrado") and _num(cg.get("taxa_resolvidas_pct")) is not None:
+        sol_cg = _num(cg.get("taxa_resolvidas_pct"))
+        sat_cg = _num(cg.get("satisfacao_1_5"))
+        prazo_cg = _num(cg.get("prazo_medio_dias"))
+        if sol_cg < 75 or (sat_cg is not None and sat_cg < 2.5):
+            add(
+                f"Pós-venda sob pressão no Consumidor.gov.br: {sol_cg}% resolvidas, satisfação {sat_cg}/5 ({cg.get('total_reclamacoes')} reclamações)",
+                "fato",
+                E(s, "consumidor_gov"),
+            )
+        elif prazo_cg is not None and prazo_cg > 7.5:
+            add(
+                f"Prazo médio de resposta elevado no Consumidor.gov.br ({prazo_cg} dias; solução {sol_cg}%)",
+                "fato",
+                E(s, "consumidor_gov"),
+            )
+        elif sol_cg >= 85:
+            add(
+                f"Boa resolução no Consumidor.gov.br: {sol_cg}% resolvidas em média de {prazo_cg} dias ({cg.get('total_reclamacoes')} reclamações)",
+                "fato",
+                E(s, "consumidor_gov"),
+            )
     return pts
+
+
+def resumo_reputacao_opiniao(s):
+    """
+    Consolida Reclame Aqui, Consumidor.gov.br, Procon-SP e avaliações do próprio site
+    em um bloco estruturado de métricas de opinião do cliente.
+    """
+    procon = V(s, "procon") or {}
+    ra = V(s, "reclame_aqui") or {}
+    cg = V(s, "consumidor_gov") or {}
+    op_site = V(s, "opiniao_site") or {}
+
+    ra_ok = ra.get("status_coleta") in ("ok", "manual") and (
+        _num(ra.get("taxa_resolvidas_pct")) is not None or _num(ra.get("nota_geral")) is not None
+    )
+    cg_ok = bool(cg.get("encontrado") and (cg.get("total_reclamacoes") or 0) > 0)
+
+    taxa_resolvidas = None
+    fonte_resolvidas = "indisponível"
+    taxa_resposta = None
+    prazo_dias = None
+    volume = None
+    score_sat = None
+    origem_sat = "indisponível"
+    observacoes = []
+
+    if ra_ok:
+        taxa_resolvidas = _num(ra.get("taxa_resolvidas_pct"))
+        taxa_resposta = _num(ra.get("taxa_respondidas_pct"))
+        fonte_resolvidas = "Reclame Aqui" + (" (manual)" if ra.get("status_coleta") == "manual" else "")
+        volume = ra.get("total_reclamacoes")
+        partes, pesos = [], []
+        if _num(ra.get("nota_geral")) is not None:
+            partes.append(_num(ra["nota_geral"]) * 10 * 0.35)
+            pesos.append(0.35)
+        if taxa_resolvidas is not None:
+            partes.append(taxa_resolvidas * 0.35)
+            pesos.append(0.35)
+        if _num(ra.get("voltaria_negocio_pct")) is not None:
+            partes.append(_num(ra["voltaria_negocio_pct"]) * 0.20)
+            pesos.append(0.20)
+        if taxa_resposta is not None:
+            partes.append(taxa_resposta * 0.10)
+            pesos.append(0.10)
+        if pesos:
+            score_sat = round(sum(partes) / sum(pesos))
+            origem_sat = fonte_resolvidas
+    elif cg_ok:
+        taxa_resolvidas = _num(cg.get("taxa_resolvidas_pct"))
+        taxa_resposta = _num(cg.get("taxa_respondidas_pct"))
+        prazo_dias = _num(cg.get("prazo_medio_dias"))
+        fonte_resolvidas = "Consumidor.gov.br"
+        volume = cg.get("total_reclamacoes")
+        sat_1_5 = _num(cg.get("satisfacao_1_5"))
+        partes, pesos = [], []
+        if taxa_resolvidas is not None:
+            partes.append(taxa_resolvidas * 0.45)
+            pesos.append(0.45)
+        if sat_1_5 is not None:
+            sat_norm = max(0.0, min(100.0, ((sat_1_5 - 1.0) / 4.0) * 100.0))
+            partes.append(sat_norm * 0.35)
+            pesos.append(0.35)
+        if taxa_resposta is not None:
+            partes.append(taxa_resposta * 0.20)
+            pesos.append(0.20)
+        if pesos:
+            score_sat = round(sum(partes) / sum(pesos))
+            origem_sat = "Consumidor.gov.br (SENACON)"
+        if ra.get("status_coleta") == "fonte_indisponivel":
+            observacoes.append("Reclame Aqui bloqueou coleta automatizada (HTTP 403); taxa de reclamações resolvidas obtida via Consumidor.gov.br.")
+    else:
+        if ra.get("status_coleta") == "fonte_indisponivel":
+            observacoes.append("Reclame Aqui bloqueou coleta automatizada (HTTP 403); conferir manualmente pelo link.")
+        if _num(op_site.get("nota_media")) is not None and _num(op_site.get("escala_max")):
+            score_sat = round((_num(op_site["nota_media"]) / _num(op_site["escala_max"])) * 100)
+            origem_sat = "Avaliações no próprio site (possível viés positivo)"
+            volume = op_site.get("total_avaliacoes") or None
+            observacoes.append("Índice baseado apenas em avaliações exibidas no próprio site (sem confirmação externa no RA/Consumidor.gov.br).")
+
+    if procon.get("encontrado"):
+        observacoes.insert(0, f"ALERTA: presente no Procon-SP 'Evite esses Sites' ({procon.get('empresa') or procon.get('site')}).")
+        if score_sat is not None:
+            score_sat = min(score_sat, 20)
+        else:
+            score_sat = 10
+            origem_sat = "Procon-SP 'Evite esses Sites'"
+
+    if score_sat is None:
+        sentimento = "desconhecido"
+    elif score_sat >= 80:
+        sentimento = "excelente"
+    elif score_sat >= 65:
+        sentimento = "bom"
+    elif score_sat >= 50:
+        sentimento = "regular"
+    elif score_sat >= 35:
+        sentimento = "ruim"
+    else:
+        sentimento = "critico"
+
+    if op_site.get("plataformas_avaliacao"):
+        observacoes.append(f"Plataformas/selos de opinião no site: {', '.join(op_site['plataformas_avaliacao'])}.")
+
+    return {
+        "reclame_aqui": ra if ra else {"status_coleta": "nao_consultado"},
+        "consumidor_gov": cg if cg else {"encontrado": False},
+        "opiniao_site": op_site if op_site else {},
+        "procon_sp": procon if procon else {"encontrado": False},
+        "metricas_opiniao_cliente": {
+            "taxa_reclamacoes_resolvidas_pct": taxa_resolvidas,
+            "fonte_taxa_resolvidas": fonte_resolvidas,
+            "taxa_resposta_pct": taxa_resposta,
+            "prazo_medio_resposta_dias": prazo_dias,
+            "satisfacao_cliente_0_100": score_sat,
+            "origem_satisfacao": origem_sat,
+            "sentimento_classificacao": sentimento,
+            "total_avaliacoes_ou_reclamacoes": volume,
+            "observacoes": observacoes,
+        },
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -729,3 +936,230 @@ def prioridade_fila(resultados):
         r["quadrante"] = quadrante(r)
         r["prioridade"] = prioridade(r)
     return ordenados
+
+
+# ---------------------------------------------------------------------------
+# Ranking de Compatibilidade por Produto (Desafio 1)
+# ---------------------------------------------------------------------------
+
+_PRODUTO_META_UI = {
+    "pagamentos": {
+        "nome_curto": "Pagamentos",
+        "descricao": "Processamento completo com cartão, Pix e boleto em checkout de alta conversão. Base para qualquer loja com venda online ativa.",
+    },
+    "antifraude": {
+        "nome_curto": "Antifraude com IA",
+        "descricao": "Análise transacional em tempo real para reduzir fraudes sem derrubar aprovação. Ganha mais quem vende no cartão em categorias visadas ou ticket alto.",
+    },
+    "recuperacao_carrinho": {
+        "nome_curto": "Carrinho abandonado",
+        "descricao": "Disparos automatizados para retomar compradores que abandonaram o checkout. Ideal para lojas com carrinho ativo e catálogo amplo.",
+    },
+    "recuperacao_negados": {
+        "nome_curto": "Negados no cartão",
+        "descricao": "Reprocessamento inteligente e alternativas de pagamento quando o cartão é recusado. Forte impacto em vendas parceladas e ticket elevado.",
+    },
+    "recuperacao_pix": {
+        "nome_curto": "Recuperação de Pix",
+        "descricao": "Reenvia um Pix atualizado para quem gerou o código e não pagou. Ganha mais quem vende muito por Pix ou incentiva com desconto.",
+    },
+    "store_credits": {
+        "nome_curto": "Store Credits",
+        "descricao": "Cashback nativo para estimular a recompra na própria loja. Mais aderente a categorias recorrentes sem programa de fidelidade visível.",
+    },
+    "assinaturas": {
+        "nome_curto": "Assinaturas",
+        "descricao": "Cobrança recorrente automatizada para clubes, planos mensais e produtos digitais ou de reposição frequente.",
+    },
+    "recuperacao_chargeback": {
+        "nome_curto": "Chargeback",
+        "descricao": "Gestão e contestação de disputas em compras entregues no cartão, especialmente em categorias visadas ou prazos mais longos.",
+    },
+    "checkout_link": {
+        "nome_curto": "Checkout e link",
+        "descricao": "Links de pagamento rápidos para fechar vendas direto no WhatsApp, redes sociais ou atendimento consultivo.",
+    },
+    "antecipacao": {
+        "nome_curto": "Antecipação",
+        "descricao": "Recebimento antecipado de vendas parceladas no cartão para reforçar capital de giro em lojas com parcelamento longo ou ticket alto.",
+    },
+    "split": {
+        "nome_curto": "Split",
+        "descricao": "Divisão automática de pagamentos entre múltiplos vendedores, parceiros ou afiliados diretamente no fluxo financeiro.",
+    },
+}
+
+_SINAL_ROTULOS = {
+    "vende_online": "Venda online ativa",
+    "plataforma_integravel": "Plataforma integrável",
+    "aceita_cartao": "Aceita cartão",
+    "categoria_visada_fraude": "Categoria visada",
+    "ticket_alto": "Ticket alto",
+    "tem_carrinho": "Carrinho no site",
+    "catalogo_grande": "Catálogo amplo",
+    "checkout_varias_etapas": "Checkout multi-etapa",
+    "parcelamento_longo": "Parcelamento longo",
+    "aceita_pix": "Pix disponível",
+    "desconto_pix": "Desconto no Pix",
+    "produto_recompra": "Produto de recompra",
+    "ticket_baixo_medio": "Ticket baixo/médio",
+    "sem_programa_fidelidade": "Sem programa de fidelidade",
+    "tem_planos_ou_clube": "Planos ou clube",
+    "produto_digital": "Produto digital",
+    "produto_fisico_entregue": "Produto físico entregue",
+    "prazo_entrega_longo": "Prazo de entrega longo",
+    "vende_whatsapp_redes": "Venda via WhatsApp/redes",
+    "venda_consultiva": "Venda consultiva",
+    "checkout_terceiro": "Checkout de terceiro",
+    "marketplace_multivendedor": "Marketplace multivendedor",
+    "afiliados_ou_parceiros": "Afiliados ou parceiros",
+    "loja_nova_ou_pouco_conhecida": "Loja nova",
+}
+
+_PRODUTOS_EXCLUIDOS_RANKING = {
+    "compra_protegida": "Compra Protegida fora do ranking: requisitos de elegibilidade não confirmados.",
+}
+
+
+def _parsear_sinal_fit(sinal_str):
+    """Extrai chave, rótulo legível, pontos e trecho curto de uma string de sinal do fit_portfolio."""
+    txt = str(sinal_str or "").strip()
+    m = re.match(r"^([a-z0-9_]+)\s*\(\+(\d+)\)\s*:\s*\"(.*?)\"\s*(?:\[(.*)\])?$", txt, re.S)
+    if not m:
+        return {"chave": "", "rotulo": txt[:55], "pontos": 0, "trecho": "", "chip": txt[:55]}
+    chave, pts, trecho, fonte = m.group(1), int(m.group(2)), m.group(3).strip(), (m.group(4) or "").strip()
+    rotulo = _SINAL_ROTULOS.get(chave, chave.replace("_", " ").capitalize())
+
+    # Montar chip curto e editorial (ex.: "“10% OFF no Pix”" quando há citação específica útil)
+    chip = rotulo
+    if chave == "desconto_pix":
+        m_pct = re.search(r"(\d{1,2}\s*%\s*(?:de\s*desconto|off)[^,.;\n]{0,20}|\bpix[^,.;\n]{0,20}\d{1,2}\s*%)", trecho, re.I)
+        if m_pct:
+            chip = f"“{m_pct.group(0).strip()}”"
+    elif chave == "parcelamento_longo":
+        m_parc = re.search(r"(?:at[ée]\s*)?\d{1,2}\s*x(?:\s*sem juros)?", trecho, re.I)
+        if m_parc:
+            chip = f"“{m_parc.group(0).strip()}”"
+    elif chave == "plataforma_integravel":
+        m_plat = re.search(r"(VTEX|Shopify|Nuvemshop|Tray|Magento|WooCommerce|Loja Integrada|Salesforce|Wix)", trecho, re.I)
+        if m_plat:
+            chip = f"Plataforma {m_plat.group(1)}"
+    elif chave == "tem_planos_ou_clube":
+        curto = re.sub(r"\s+", " ", trecho)[:34].strip(" .,-|")
+        if curto:
+            chip = f"“{curto}”"
+    elif chave == "marketplace_multivendedor":
+        curto = re.sub(r"\s+", " ", trecho)[:34].strip(" .,-|")
+        if curto and not curto.lower().startswith("ícone"):
+            chip = f"“{curto}”"
+
+    return {
+        "chave": chave,
+        "rotulo": rotulo,
+        "pontos": pts,
+        "trecho": trecho[:180],
+        "fonte": fonte,
+        "chip": chip,
+    }
+
+
+def ranking_por_produto(resultados):
+    """
+    Constrói o Ranking de Compatibilidade por Produto (Desafio 1) a partir de config/portfolio.json.
+    Entram apenas leads com status == 'ok', nivel_risco != 'bloqueado' e pontos >= pontos_minimos_para_fit.
+    Ordenação por produto: maior pontuação de fit, desempate por maior potencial geral, menor risco e posição na fila.
+    """
+    port = config("portfolio")
+    min_pts = int(port.get("limiares", {}).get("pontos_minimos_para_fit", 2))
+    elegiveis = [
+        r for r in resultados
+        if r.get("status") == "ok" and r.get("nivel_risco") != "bloqueado"
+    ]
+
+    produtos_out = []
+    excluidos = []
+    for ordem_idx, p_cfg in enumerate(port.get("produtos", [])):
+        pid = p_cfg["id"]
+        if pid in _PRODUTOS_EXCLUIDOS_RANKING:
+            excluidos.append({
+                "id": pid,
+                "nome": p_cfg["nome"],
+                "motivo": _PRODUTOS_EXCLUIDOS_RANKING[pid],
+            })
+            continue
+
+        max_pts = sum(int(v) for v in (p_cfg.get("sinais") or {}).values())
+        meta = _PRODUTO_META_UI.get(pid, {})
+        sinais_regra = [
+            {
+                "chave": k,
+                "rotulo": _SINAL_ROTULOS.get(k, k.replace("_", " ").capitalize()),
+                "pontos": int(v),
+            }
+            for k, v in (p_cfg.get("sinais") or {}).items()
+        ]
+
+        leads = []
+        for r in elegiveis:
+            match = None
+            for pr in (r.get("produtos_ordenados") or []):
+                if pr.get("id") == pid or pr.get("produto") == p_cfg["nome"]:
+                    match = pr
+                    break
+            if not match:
+                continue
+            pts = int(match.get("pontos") or 0)
+            if pts < min_pts:
+                continue
+            sinais_det = [_parsear_sinal_fit(s) for s in (match.get("sinais") or [])]
+            pot = _num(r.get("potencial"))
+            ris = _num(r.get("risco"))
+            leads.append({
+                "id": r.get("id"),
+                "posicao_fila": r.get("posicao_fila"),
+                "nome_loja": r.get("nome_loja") if r.get("nome_loja") not in (None, "", "desconhecido") else r.get("dominio", ""),
+                "dominio": r.get("dominio", ""),
+                "url_original": r.get("url_original", ""),
+                "url_normalizada": r.get("url_normalizada", ""),
+                "squad": r.get("squad", ""),
+                "potencial": r.get("potencial"),
+                "risco": r.get("risco"),
+                "nivel_risco": r.get("nivel_risco", "ok"),
+                "pontos": pts,
+                "max_pontos": max_pts,
+                "fit_pct": round((pts / max_pts) * 100) if max_pts else 0,
+                "sinais": sinais_det,
+                "_sort": (-pts, -(pot if pot is not None else -1), ris if ris is not None else 999, r.get("posicao_fila") or 999999),
+            })
+
+        leads.sort(key=lambda x: x["_sort"])
+        for pos, ld in enumerate(leads, start=1):
+            ld.pop("_sort", None)
+            ld["posicao_produto"] = pos
+
+        produtos_out.append({
+            "id": pid,
+            "nome": p_cfg["nome"],
+            "nome_curto": meta.get("nome_curto", p_cfg["nome"]),
+            "descricao": meta.get("descricao", p_cfg.get("evidencia_minima", "")),
+            "evidencia_minima": p_cfg.get("evidencia_minima", ""),
+            "limitacao": p_cfg.get("limitacao", ""),
+            "max_pontos": max_pts,
+            "sinais_regra": sinais_regra,
+            "total_leads": len(leads),
+            "leads": leads,
+            "_ordem": ordem_idx,
+        })
+
+    produtos_out.sort(key=lambda p: (-p["total_leads"], p["_ordem"]))
+    max_leads = max((p["total_leads"] for p in produtos_out), default=1) or 1
+    for p in produtos_out:
+        p.pop("_ordem", None)
+        p["bar_pct"] = round((p["total_leads"] / max_leads) * 100) if p["total_leads"] > 0 else 0
+
+    return {
+        "total_elegiveis": len(elegiveis),
+        "pontos_minimos_para_fit": min_pts,
+        "produtos": produtos_out,
+        "excluidos": excluidos,
+    }

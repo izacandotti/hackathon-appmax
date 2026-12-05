@@ -34,7 +34,9 @@ LLM_MODEL = os.getenv("LLM_MODEL", "claude-sonnet-5-5").strip()
 LLM_EFFORT = os.getenv("LLM_EFFORT", "low").strip()
 
 # Limita quantas chamadas de IA rodam ao mesmo tempo (o lote usa várias threads).
-SEMAFORO_IA = threading.Semaphore(int(os.getenv("MAX_IA_SIMULTANEAS", "2")))
+SEMAFORO_IA = threading.Semaphore(int(os.getenv("MAX_IA_SIMULTANEAS", "4")))
+PASTA_CACHE_IA = PASTA / "cache"
+_cache_ia_lock = threading.Lock()
 
 # Campos que são listas de itens com evidência própria.
 CAMPOS_LISTA = ("sinais_suspeitos", "duvidas_suporte_esperadas")
@@ -244,7 +246,21 @@ def extract_signals(url, paginas_texto, sinais_det):
         saida["motivo"] = "sem texto coletado para enviar à IA"
         return saida
 
-    mensagens = [{"role": "user", "content": montar_mensagem(url, paginas_texto, sinais_det)}]
+    conteudo_msg = montar_mensagem(url, paginas_texto, sinais_det)
+    chave_cache = hashlib.sha256(
+        f"{LLM_PROVIDER}|{LLM_MODEL}|{LLM_EFFORT}|{VERSAO_PROMPT}|{url}".encode("utf-8")
+    ).hexdigest()[:20]
+    arq_cache = PASTA_CACHE_IA / f"ia_{chave_cache}.json"
+    with _cache_ia_lock:
+        if arq_cache.exists():
+            try:
+                cached = json.loads(arq_cache.read_text(encoding="utf-8"))
+                if isinstance(cached, dict) and cached.get("status_ia") == "ok":
+                    return cached
+            except Exception:
+                pass
+
+    mensagens = [{"role": "user", "content": conteudo_msg}]
     try:
         resposta = chamar_ia(mensagens)
         try:
@@ -271,4 +287,10 @@ def extract_signals(url, paginas_texto, sinais_det):
     validados, descartados = validar_resposta(dados, paginas_texto)
     saida.update(status_ia="ok", dados=validados, descartados=descartados,
                  alertas_injecao=validados.get("alertas_injecao", []))
+    try:
+        with _cache_ia_lock:
+            PASTA_CACHE_IA.mkdir(parents=True, exist_ok=True)
+            arq_cache.write_text(json.dumps(saida, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
     return saida

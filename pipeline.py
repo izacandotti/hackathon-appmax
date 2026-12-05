@@ -10,6 +10,7 @@ Uso na linha de comando (demo de reserva):
     python pipeline.py https://www.loja.com.br --sem-ia --sem-externas
 """
 
+import concurrent.futures
 import html as html_lib
 import json
 import sys
@@ -198,8 +199,7 @@ def _analisar(url, id_linha, usar_ia, usar_externas):
             externos, fontes_ext, lim_ext, alertas_ext = coletar_externos(info, {})
             r["alertas"] = alertas_ext
             r["limitacoes"] = list(r["limitacoes"]) + lim_ext
-            if externos.get("reputacao_resumo"):
-                r["reputacao"] = externos["reputacao_resumo"]["valor"]
+            r["reputacao"] = scoring.resumo_reputacao_opiniao(externos)
             evs = []
             for v in externos.values():
                 evs.extend(v.get("evidencias", []))
@@ -236,19 +236,25 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
         alertas.append({"alerta": "Texto no site tenta dar instruções à IA (tratado como dado, sem efeito na nota)",
                         "fonte": fonte_site, "url": ev["url"], "trecho": ev["trecho"]})
 
-    # 4. Fontes externas
+    # 4 e 5. Fontes externas + IA em PARALELO (a IA não depende das fontes externas; economiza 2-6 s por URL!)
     externos, fontes_ext, lim_ext, alertas_ext = ({}, [], ["Fontes externas desligadas nesta execução."], [])
-    if usar_externas:
-        externos, fontes_ext, lim_ext, alertas_ext = coletar_externos(info, det)
+    ia = {"status_ia": "desligada", "motivo": "IA desligada nesta execução", "dados": {},
+          "descartados": [], "alertas_injecao": [], "modelo": "", "versao_prompt": analyzer.VERSAO_PROMPT}
+
+    if usar_externas and usar_ia:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            fut_ext = pool.submit(coletar_externos, info, det)
+            fut_ia = pool.submit(analyzer.extract_signals, r["url_normalizada"], textos_ia, det)
+            externos, fontes_ext, lim_ext, alertas_ext = fut_ext.result()
+            ia = fut_ia.result()
+    else:
+        if usar_externas:
+            externos, fontes_ext, lim_ext, alertas_ext = coletar_externos(info, det)
+        if usar_ia:
+            ia = analyzer.extract_signals(r["url_normalizada"], textos_ia, det)
+
     limitacoes += lim_ext
     alertas += alertas_ext
-
-    # 5. IA
-    if usar_ia:
-        ia = analyzer.extract_signals(r["url_normalizada"], textos_ia, det)
-    else:
-        ia = {"status_ia": "desligada", "motivo": "IA desligada nesta execução", "dados": {},
-              "descartados": [], "alertas_injecao": [], "modelo": "", "versao_prompt": analyzer.VERSAO_PROMPT}
     ia_ok = ia["status_ia"] == "ok"
     if not ia_ok:
         limitacoes.append(f"Sem IA ({ia['motivo']}): análise só com sinais determinísticos; "
@@ -307,7 +313,7 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
         "produtos_ordenados": fit,
         "pontos_suporte": scoring.pontos_suporte(s),
         "alertas": alertas,
-        "reputacao": externos.get("reputacao_resumo", {}).get("valor", DESCONHECIDO) if externos else DESCONHECIDO,
+        "reputacao": scoring.resumo_reputacao_opiniao(s),
         "evidencias": evidencias,
         "limitacoes": limitacoes,
         "versao_prompt": ia.get("versao_prompt", "v1"),
@@ -325,6 +331,118 @@ def V_txt(s, nome):
     """Valor de um sinal como texto, ou 'desconhecido'."""
     v = scoring.V(s, nome)
     return DESCONHECIDO if v in (None, "") else str(v)
+
+
+def aplicar_reclame_aqui_manual(registro, dados_ra):
+    """
+    Aplica métricas do Reclame Aqui conferidas manualmente pelo analista a um resultado existente
+    e recalcula reputação, risco, cobertura, confiança, pontos de suporte e alertas.
+    """
+    r = dict(registro)
+    rep = dict(r.get("reputacao") or {}) if isinstance(r.get("reputacao"), dict) else {}
+    ra_prev = dict(rep.get("reclame_aqui") or {})
+
+    url_ra = str(dados_ra.get("url") or ra_prev.get("url") or "").strip()
+    slug = str(ra_prev.get("slug") or "")
+    if not slug and url_ra:
+        m = __import__("re").search(r"reclameaqui\.com\.br/empresa/([a-z0-9._-]+)", url_ra, __import__("re").I)
+        if m:
+            slug = m.group(1)
+
+    texto_colado = str(dados_ra.get("texto_colado") or "").strip()
+    parsed = scraper.parsear_reclame_aqui_texto(texto_colado, url=url_ra) if texto_colado else {}
+    parsed = parsed or {}
+
+    def _flt(val):
+        if val in (None, ""):
+            return None
+        try:
+            return round(float(str(val).replace(",", ".").replace("%", "").strip()), 2)
+        except ValueError:
+            return None
+
+    def _int(val):
+        if val in (None, ""):
+            return None
+        try:
+            return int(float(str(val).replace(".", "").replace(",", ".").strip()))
+        except ValueError:
+            return None
+
+    ra_novo = {
+        **ra_prev,
+        "status_coleta": "manual",
+        "slug": slug,
+        "url": url_ra,
+        "classificacao": (str(dados_ra.get("classificacao") or "").strip().upper() or parsed.get("classificacao") or "desconhecido"),
+        "nota_geral": _flt(dados_ra.get("nota_geral")) if dados_ra.get("nota_geral") not in (None, "") else parsed.get("nota_geral"),
+        "taxa_resolvidas_pct": _flt(dados_ra.get("taxa_resolvidas_pct")) if dados_ra.get("taxa_resolvidas_pct") not in (None, "") else parsed.get("taxa_resolvidas_pct"),
+        "taxa_respondidas_pct": _flt(dados_ra.get("taxa_respondidas_pct")) if dados_ra.get("taxa_respondidas_pct") not in (None, "") else parsed.get("taxa_respondidas_pct"),
+        "voltaria_negocio_pct": _flt(dados_ra.get("voltaria_negocio_pct")) if dados_ra.get("voltaria_negocio_pct") not in (None, "") else parsed.get("voltaria_negocio_pct"),
+        "nota_consumidor": _flt(dados_ra.get("nota_consumidor")) if dados_ra.get("nota_consumidor") not in (None, "") else parsed.get("nota_consumidor"),
+        "total_reclamacoes": _int(dados_ra.get("total_reclamacoes")) if dados_ra.get("total_reclamacoes") not in (None, "") else parsed.get("total_reclamacoes"),
+        "motivo": "Métricas informadas via conferência manual no Reclame Aqui",
+    }
+
+    trecho = (
+        f"Reclame Aqui (conferência manual, {ra_novo['classificacao']}): "
+        f"nota {ra_novo['nota_geral'] if ra_novo['nota_geral'] is not None else '-'}, "
+        f"resolvidas {ra_novo['taxa_resolvidas_pct'] if ra_novo['taxa_resolvidas_pct'] is not None else '-'}%, "
+        f"respondidas {ra_novo['taxa_respondidas_pct'] if ra_novo['taxa_respondidas_pct'] is not None else '-'}%, "
+        f"voltaria {ra_novo['voltaria_negocio_pct'] if ra_novo['voltaria_negocio_pct'] is not None else '-'}%"
+    )
+    ev_ra = {"fonte": "Reclame Aqui (manual)", "url": url_ra, "trecho": trecho, "data": scraper.agora()}
+
+    # Monta sinais mínimos para recalcular resumo e critério reputacao
+    s_rep = {
+        "reclame_aqui": {"valor": ra_novo, "evidencias": [ev_ra]},
+        "consumidor_gov": {"valor": rep.get("consumidor_gov") or {}, "evidencias": []},
+        "opiniao_site": {"valor": rep.get("opiniao_site") or {}, "evidencias": []},
+        "procon": {"valor": rep.get("procon_sp") or {}, "evidencias": []},
+    }
+    r["reputacao"] = scoring.resumo_reputacao_opiniao(s_rep)
+
+    # Atualiza evidências e limpa limitação antiga de RA indisponível
+    evs = [e for e in (r.get("evidencias") or []) if e.get("fonte") != "Reclame Aqui (manual)"]
+    evs.insert(0, ev_ra)
+    r["evidencias"] = evs
+    r["limitacoes"] = [l for l in (r.get("limitacoes") or []) if not str(l).startswith("Reclame Aqui (")]
+
+    # Recalcula critério reputacao + nota de risco + cobertura/confiança quando status == ok
+    if r.get("status") == STATUS_OK and isinstance(r.get("criterios"), dict):
+        criterios = {bloco: dict(itens) for bloco, itens in r["criterios"].items()}
+        procon = rep.get("procon_sp") or {}
+        if not procon.get("encontrado"):
+            sol = ra_novo.get("taxa_resolvidas_pct")
+            resp = ra_novo.get("taxa_respondidas_pct")
+            cls_ra = str(ra_novo.get("classificacao") or "").upper()
+            if cls_ra in ("RUIM", "NÃO RECOMENDADA", "NAO RECOMENDADA") or (sol is not None and sol < 50):
+                nivel = 4
+            elif (sol is not None and sol < 65) or (resp is not None and resp < 70):
+                nivel = 3
+            elif sol is not None and sol < 75:
+                nivel = 2
+            elif (sol is not None and sol >= 85) or cls_ra in ("RA1000", "ÓTIMO", "OTIMO"):
+                nivel = 0
+            elif (sol is not None and sol >= 75) or cls_ra in ("BOM", "REGULAR"):
+                nivel = 1
+            else:
+                nivel = None
+            criterios.setdefault("risco", {})["reputacao"] = scoring.criterio(nivel, trecho, [ev_ra])
+            r["criterios"] = criterios
+            notas = scoring.notas_finais(criterios)
+            r["potencial"] = notas["potencial"]
+            r["risco"] = notas["risco"]
+            fontes = {"site", "Reclame Aqui"}
+            cobertura, confianca, _ = scoring.cobertura_confianca(criterios, fontes, r.get("status_ia") == "ok")
+            r["cobertura"] = cobertura
+            r["confianca"] = confianca
+            if nivel is not None and nivel >= 3:
+                alertas = [a for a in (r.get("alertas") or []) if a.get("fonte") != "Reclame Aqui (manual)"]
+                alertas.append({"alerta": f"Reputação crítica no Reclame Aqui (nível {nivel}/5): {trecho}",
+                                "fonte": "Reclame Aqui (manual)", "url": url_ra, "trecho": trecho})
+                r["alertas"] = alertas
+    return r
 
 
 # ---------------------------------------------------------------------------

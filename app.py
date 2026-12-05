@@ -17,10 +17,12 @@ Integra todo o backend (pipeline.py, scraper.py, analyzer.py, scoring.py, contra
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import json
 import os
 import queue
 import threading
+import time
 import uuid
 import zipfile
 from datetime import datetime, timezone
@@ -41,7 +43,7 @@ import analyzer
 import scoring
 import scraper
 from contract import CAMPOS, STATUS_DUPLICADO, STATUS_OK, resultado_erro
-from pipeline import analyze_manual_text, analyze_url
+from pipeline import analyze_manual_text, analyze_url, aplicar_reclame_aqui_manual
 
 PASTA_BASE = Path(__file__).parent
 PASTA_STATIC = PASTA_BASE / "static"
@@ -220,6 +222,7 @@ def gerar_xlsx_bytes(resultados: list[dict[str, Any]]) -> bytes:
     resumo_headers = [
         "Fila", "ID", "Loja", "URL", "Status", "Quadrante", "Squad",
         "Potencial", "Risco", "Nível de risco", "Confiança", "Cobertura (%)",
+        "Taxa resolvidas (%)", "Fonte resolução", "Satisfação (0-100)", "Opinião cliente",
         "Segmento", "Produtos com fit", "Observação",
     ]
     resumo_rows = []
@@ -231,6 +234,8 @@ def gerar_xlsx_bytes(resultados: list[dict[str, Any]]) -> bytes:
         prods = " · ".join(p.get("produto", "") for p in (r.get("produtos_ordenados") or [])[:4]) if ok else "—"
         cob = round(float(r.get("cobertura") or 0) * 100) if ok else ""
         obs = r.get("motivo_erro") or ("Revisão humana" if r.get("nivel_risco") == "revisao_humana" else ("Bloqueado pela política" if r.get("nivel_risco") == "bloqueado" else ""))
+        rep = r.get("reputacao") if isinstance(r.get("reputacao"), dict) else {}
+        mop = rep.get("metricas_opiniao_cliente") if isinstance(rep.get("metricas_opiniao_cliente"), dict) else {}
         resumo_rows.append([
             r.get("posicao_fila") if r.get("posicao_fila") is not None else "",
             r.get("id", ""),
@@ -244,6 +249,10 @@ def gerar_xlsx_bytes(resultados: list[dict[str, Any]]) -> bytes:
             r.get("nivel_risco", "") if ok else "",
             r.get("confianca", "") if ok else "",
             cob,
+            mop.get("taxa_reclamacoes_resolvidas_pct") if mop.get("taxa_reclamacoes_resolvidas_pct") is not None else "",
+            mop.get("fonte_taxa_resolvidas", ""),
+            mop.get("satisfacao_cliente_0_100") if mop.get("satisfacao_cliente_0_100") is not None else "",
+            mop.get("sentimento_classificacao", ""),
             r.get("segmento", "") if ok else "",
             prods,
             obs,
@@ -324,6 +333,10 @@ class StateManager:
             "total": len(self.results),
             "current_url": "",
             "current_id": "",
+            "in_flight": [],
+            "started_at": None,
+            "elapsed_s": 0.0,
+            "eta_s": None,
             "status": "idle",
             "message": "Última análise concluída" if self.results else "Pronto para iniciar",
             "cancelled": False,
@@ -404,6 +417,10 @@ class StateManager:
                 "total": 0,
                 "current_url": "",
                 "current_id": "",
+                "in_flight": [],
+                "started_at": None,
+                "elapsed_s": 0.0,
+                "eta_s": None,
                 "status": "idle",
                 "message": "Pronto para iniciar",
                 "cancelled": False,
@@ -463,8 +480,12 @@ class StateManager:
                 "total": len(items),
                 "current_url": items[0]["url_bruta"] if items else "",
                 "current_id": items[0]["id"] if items else "",
+                "in_flight": [],
+                "started_at": time.time(),
+                "elapsed_s": 0.0,
+                "eta_s": None,
                 "status": "running",
-                "message": f"Iniciando análise de {len(items)} URL(s)...",
+                "message": f"Iniciando análise paralela de {len(items)} URL(s)...",
                 "cancelled": False,
             }
 
@@ -484,88 +505,142 @@ class StateManager:
         usar_ia: bool,
         usar_externas: bool,
     ) -> None:
+        t0 = time.time()
         resultados = list(base_results)
-        vistos_dominio: dict[str, dict[str, Any]] = {}
+        vistos_dominio: dict[str, str] = {}
         for existing in resultados:
             dom_e = existing.get("dominio")
             if dom_e and dom_e != "desconhecido" and existing.get("status") != STATUS_DUPLICADO:
-                vistos_dominio[dom_e] = existing
+                vistos_dominio[dom_e] = str(existing.get("id") or "")
 
         total = len(items)
-        try:
-            for idx, item in enumerate(items, start=1):
-                if self._cancel_event.is_set():
-                    break
-                id_linha = str(item.get("id") or idx)
-                url_bruta = str(item.get("url_bruta") or "").strip()
+        max_workers = max(1, min(int(os.getenv("MAX_BATCH_WORKERS", "5")), total))
+        processed_count = 0
+        in_flight_map: dict[str, dict[str, str]] = {}
+        batch_lock = threading.Lock()
 
-                with self._lock:
-                    self.job.update({
-                        "current_url": url_bruta or "(vazio)",
-                        "current_id": id_linha,
-                        "message": f"Analisando [{idx}/{total}]: {url_bruta or '(vazio)'}",
-                    })
-                    job_snap = dict(self.job)
-                self._emit(job_id, "progress", {"job": job_snap})
+        def _timing_fields(proc: int) -> dict[str, Any]:
+            elapsed = round(time.time() - t0, 1)
+            eta = round((elapsed / proc) * (total - proc), 1) if proc > 0 and proc < total else (0.0 if proc >= total else None)
+            return {"elapsed_s": elapsed, "eta_s": eta}
 
-                info = scraper.normalize_url(url_bruta)
-                dom = info.get("dominio")
-
-                if info.get("tipo") == "site" and dom and dom in vistos_dominio:
-                    orig = vistos_dominio[dom]
-                    r = resultado_erro(
-                        id_linha,
-                        url_bruta,
-                        STATUS_DUPLICADO,
-                        f"mesmo domínio já analisado na linha id={orig.get('id')} ({dom})",
-                    )
-                    r["url_normalizada"] = info["url_normalizada"]
-                    r["dominio"] = dom
-                    r["nome_loja"] = orig.get("nome_loja", "")
-                else:
-                    r = analyze_url(
-                        url_bruta,
-                        id_linha=id_linha,
-                        usar_ia=usar_ia,
-                        usar_externas=usar_externas,
-                    )
-                    if info.get("tipo") == "site" and dom:
-                        vistos_dominio[dom] = r
-
+        def _publicar_item(r: dict[str, Any], flight_key: str | None = None) -> None:
+            nonlocal processed_count
+            with batch_lock:
+                if flight_key is not None:
+                    in_flight_map.pop(flight_key, None)
                 resultados.append(r)
+                processed_count += 1
                 ordenados = self._salvar_disco(resultados)
-
+                in_fl = list(in_flight_map.values())
+                timing = _timing_fields(processed_count)
                 with self._lock:
                     self.results = ordenados
                     self.job.update({
-                        "processed": idx,
-                        "message": f"Processadas {idx} de {total} URL(s)",
+                        "processed": processed_count,
+                        "in_flight": in_fl,
+                        "current_url": in_fl[0]["url_bruta"] if in_fl else "",
+                        "current_id": in_fl[0]["id"] if in_fl else "",
+                        "message": f"Processadas {processed_count} de {total} URL(s)",
+                        **timing,
                     })
                     job_snap = dict(self.job)
+            self._emit(
+                job_id,
+                "item",
+                {
+                    "job": job_snap,
+                    "item": r,
+                    "results": ordenados,
+                    "summary": _resumo_resultados(ordenados),
+                },
+            )
 
-                self._emit(
-                    job_id,
-                    "item",
-                    {
-                        "job": job_snap,
-                        "item": r,
-                        "results": ordenados,
-                        "summary": _resumo_resultados(ordenados),
-                    },
+        try:
+            # Pré-aquecer Procon-SP uma única vez antes das threads
+            if usar_externas:
+                scraper._carregar_procon()
+
+            # 1. Separar duplicados determinísticos na ordem do CSV (entram na tela de imediato!)
+            tarefas: list[tuple[str, str, str]] = []
+            for idx, item in enumerate(items, start=1):
+                id_linha = str(item.get("id") or idx)
+                url_bruta = str(item.get("url_bruta") or "").strip()
+                info = scraper.normalize_url(url_bruta)
+                dom = info.get("dominio")
+                if info.get("tipo") == "site" and dom and dom in vistos_dominio:
+                    orig_id = vistos_dominio[dom]
+                    r_dup = resultado_erro(
+                        id_linha,
+                        url_bruta,
+                        STATUS_DUPLICADO,
+                        f"mesmo domínio já analisado na linha id={orig_id} ({dom})",
+                    )
+                    r_dup["url_normalizada"] = info["url_normalizada"]
+                    r_dup["dominio"] = dom
+                    _publicar_item(r_dup)
+                else:
+                    if info.get("tipo") == "site" and dom:
+                        vistos_dominio[dom] = id_linha
+                    tarefas.append((f"{idx}:{id_linha}", id_linha, url_bruta))
+
+            # 2. Processar tarefas em paralelo, emitindo cada loja no exato instante em que conclui
+            def _worker(fkey: str, id_l: str, url_b: str) -> tuple[str, dict[str, Any] | None]:
+                if self._cancel_event.is_set():
+                    return fkey, None
+                with batch_lock:
+                    in_flight_map[fkey] = {"id": id_l, "url_bruta": url_b or "(vazio)"}
+                    in_fl = list(in_flight_map.values())
+                    timing = _timing_fields(processed_count)
+                    with self._lock:
+                        self.job.update({
+                            "in_flight": in_fl,
+                            "current_url": in_fl[0]["url_bruta"] if in_fl else "",
+                            "current_id": in_fl[0]["id"] if in_fl else "",
+                            "message": f"Analisando {len(in_fl)} loja(s) em paralelo ({processed_count}/{total} concluídas)",
+                            **timing,
+                        })
+                        job_snap = dict(self.job)
+                self._emit(job_id, "progress", {"job": job_snap})
+
+                res = analyze_url(
+                    url_b,
+                    id_linha=id_l,
+                    usar_ia=usar_ia,
+                    usar_externas=usar_externas,
                 )
+                return fkey, res
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
+                futuros = []
+                for fkey, id_l, url_b in tarefas:
+                    if self._cancel_event.is_set():
+                        break
+                    futuros.append(pool.submit(_worker, fkey, id_l, url_b))
+
+                for fut in concurrent.futures.as_completed(futuros):
+                    fkey, res = fut.result()
+                    if res is None:
+                        with batch_lock:
+                            in_flight_map.pop(fkey, None)
+                        continue
+                    _publicar_item(res, flight_key=fkey)
 
             cancelled = self._cancel_event.is_set()
+            timing = _timing_fields(processed_count)
             with self._lock:
                 self.job.update({
                     "active": False,
                     "status": "cancelled" if cancelled else "done",
                     "cancelled": cancelled,
+                    "in_flight": [],
                     "current_url": "",
                     "message": (
-                        f"Análise cancelada ({self.job['processed']} de {total} concluídas)"
+                        f"Análise cancelada ({processed_count} de {total} concluídas)"
                         if cancelled
-                        else "Última análise concluída"
+                        else f"Análise concluída ({processed_count} de {total} em {timing['elapsed_s']:.1f}s)"
                     ),
+                    **timing,
                 })
                 final_snap = {
                     "job": dict(self.job),
@@ -577,6 +652,7 @@ class StateManager:
             with self._lock:
                 self.job.update({
                     "active": False,
+                    "in_flight": [],
                     "status": "error",
                     "message": f"Erro no processamento: {exc}",
                 })
@@ -679,6 +755,33 @@ class StateManager:
         )
         return {
             "item": atualizado,
+            "results": ordenados,
+            "summary": _resumo_resultados(ordenados),
+        }
+
+    def update_reclame_aqui_manual(self, id_linha: str, url_original: str, dados_ra: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            atuais = [dict(r) for r in self.results]
+        alvo = next(
+            (item for item in atuais if str(item.get("id")) == str(id_linha) and item.get("url_original") == url_original),
+            None,
+        )
+        if alvo is None:
+            raise KeyError("Loja não encontrada no lote atual.")
+        atualizado_item = aplicar_reclame_aqui_manual(alvo, dados_ra)
+        novos = [
+            atualizado_item if (str(item.get("id")) == str(id_linha) and item.get("url_original") == url_original) else item
+            for item in atuais
+        ]
+        ordenados = self._salvar_disco(novos)
+        with self._lock:
+            self.results = ordenados
+        final_item = next(
+            (x for x in ordenados if str(x.get("id")) == str(id_linha) and x.get("url_original") == url_original),
+            atualizado_item,
+        )
+        return {
+            "item": final_item,
             "results": ordenados,
             "summary": _resumo_resultados(ordenados),
         }
@@ -834,6 +937,17 @@ async def api_analyze_manual(request: Request) -> JSONResponse:
     return JSONResponse(res)
 
 
+async def api_reclame_aqui_manual(request: Request) -> JSONResponse:
+    body = await request.json()
+    id_linha = str(body.get("id") or "")
+    url_original = str(body.get("url_original") or "").strip()
+    try:
+        res = await asyncio.to_thread(STATE.update_reclame_aqui_manual, id_linha, url_original, body)
+        return JSONResponse(res)
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+
+
 async def api_results_clear(_request: Request) -> JSONResponse:
     return JSONResponse(STATE.clear_results())
 
@@ -887,6 +1001,69 @@ async def api_export_json(request: Request) -> Response:
     )
 
 
+async def api_ranking(request: Request) -> JSONResponse:
+    snap = STATE.get_snapshot()
+    ranking = scoring.ranking_por_produto(snap["results"])
+    return JSONResponse(ranking)
+
+
+async def api_ranking_export(request: Request) -> Response:
+    snap = STATE.get_snapshot()
+    ranking = scoring.ranking_por_produto(snap["results"])
+    produto_id = (request.query_params.get("produto") or "").strip()
+    q = (request.query_params.get("q") or "").strip().lower()
+
+    produtos = ranking["produtos"]
+    if produto_id:
+        produtos = [p for p in produtos if p["id"] == produto_id]
+
+    linhas = []
+    for p in produtos:
+        for ld in p["leads"]:
+            if q:
+                hay = " ".join([
+                    str(ld.get("nome_loja", "")),
+                    str(ld.get("dominio", "")),
+                    str(ld.get("url_original", "")),
+                    str(ld.get("squad", "")),
+                    str(p.get("nome", "")),
+                ]).lower()
+                if q not in hay:
+                    continue
+            sinais_txt = " | ".join(f"{s['rotulo']} (+{s['pontos']})" for s in ld.get("sinais", []))
+            evs_txt = " | ".join(s["trecho"] for s in ld.get("sinais", []) if s.get("trecho"))
+            linhas.append({
+                "posicao_produto": ld["posicao_produto"],
+                "produto_id": p["id"],
+                "produto": p["nome"],
+                "id_loja": ld["id"],
+                "posicao_fila_geral": ld["posicao_fila"],
+                "loja": ld["nome_loja"],
+                "url": ld["url_normalizada"] or ld["url_original"],
+                "squad": ld["squad"],
+                "potencial": ld["potencial"],
+                "risco": ld["risco"],
+                "nivel_risco": ld["nivel_risco"],
+                "pontos_fit": ld["pontos"],
+                "max_pontos_fit": ld["max_pontos"],
+                "sinais_observados": sinais_txt,
+                "evidencias_trecho": evs_txt,
+            })
+
+    cols = [
+        "posicao_produto", "produto_id", "produto", "id_loja", "posicao_fila_geral",
+        "loja", "url", "squad", "potencial", "risco", "nivel_risco",
+        "pontos_fit", "max_pontos_fit", "sinais_observados", "evidencias_trecho",
+    ]
+    csv_bytes = pd.DataFrame(linhas, columns=cols).to_csv(index=False).encode("utf-8-sig")
+    fname = f"raio_x_360_ranking_{produto_id}.csv" if produto_id else "raio_x_360_ranking_produtos.csv"
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
 async def api_docs(_request: Request) -> JSONResponse:
     metodo_md = (PASTA_DOCS / "metodo.md").read_text(encoding="utf-8") if (PASTA_DOCS / "metodo.md").exists() else ""
     fontes_md = (PASTA_DOCS / "fontes.md").read_text(encoding="utf-8") if (PASTA_DOCS / "fontes.md").exists() else ""
@@ -912,10 +1089,13 @@ routes = [
     Route("/api/analyze/cancel", api_analyze_cancel, methods=["POST"]),
     Route("/api/analyze/single", api_analyze_single, methods=["POST"]),
     Route("/api/analyze/manual", api_analyze_manual, methods=["POST"]),
+    Route("/api/reclame-aqui/manual", api_reclame_aqui_manual, methods=["POST"]),
     Route("/api/results/clear", api_results_clear, methods=["POST"]),
     Route("/api/export/csv", api_export_csv),
     Route("/api/export/xlsx", api_export_xlsx),
     Route("/api/export/json", api_export_json),
+    Route("/api/ranking", api_ranking),
+    Route("/api/ranking/export", api_ranking_export),
     Route("/api/docs", api_docs),
     Mount("/static", app=StaticFiles(directory=str(PASTA_STATIC)), name="static"),
 ]

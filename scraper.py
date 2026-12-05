@@ -15,6 +15,7 @@ Regra de ouro: o que não foi encontrado fica de fora (vira "desconhecido"
 lá na nota). Nunca inventar. Nunca contornar bloqueio.
 """
 
+import concurrent.futures
 import ipaddress
 import json
 import os
@@ -293,7 +294,7 @@ def robots_permite(url):
     if rp is None:
         rp = robotparser.RobotFileParser()
         try:
-            r = http_get(base + "/robots.txt", timeout=min(HTTP_TIMEOUT, 8))
+            r = http_get(base + "/robots.txt", timeout=min(HTTP_TIMEOUT, 4))
             if r.status_code == 200:
                 rp.parse(r.text.splitlines())
             else:
@@ -446,8 +447,13 @@ def fetch(url_info):
 
     home = None
     primeiro_erro = None
+    hosts_falha_rede = set()
     candidatas = _candidatas_home(url_info)
     for idx, candidata in enumerate(candidatas):
+        host_cand = (urlparse(candidata).hostname or "").lower()
+        # Evita repetir http:// em host que já falhou por DNS, timeout ou conexão recusada
+        if host_cand in hosts_falha_rede and candidata.startswith("http://"):
+            continue
         try:
             home = baixar_pagina(candidata)
             if idx > 0:
@@ -459,6 +465,8 @@ def fetch(url_info):
         except ErroColeta as e:
             if primeiro_erro is None:
                 primeiro_erro = e
+            if any(k in e.motivo.lower() for k in ("dns não resolveu", "timeout", "conexão recusada")):
+                hosts_falha_rede.add(host_cand)
             # Se robots.txt bloqueou explicitamente, não insistir em variantes.
             if "robots.txt" in e.motivo:
                 break
@@ -492,7 +500,7 @@ def fetch(url_info):
             continue
         if any(p["url"] == extra for p in saida["paginas"]):
             continue
-        time.sleep(0.5)  # ritmo educado com o site
+        time.sleep(0.15)  # ritmo educado com o site
         try:
             saida["paginas"].append(baixar_pagina(extra))
         except ErroColeta as e:
@@ -749,16 +757,23 @@ def sinais_deterministicos(html, url):
     if m:
         add("tem_carrinho", True, ev)
 
-    # Links: WhatsApp, redes, políticas, checkout de terceiros
+    # Links: WhatsApp, redes, políticas, checkout de terceiros, selo/link Reclame Aqui
     redes, politicas = {}, {}
     whatsapp = None
     checkout_terceiro = None
+    ra_slug_site = None
+    ra_ev_site = None
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
         h = href.lower()
         rotulo = (a.get_text(" ", strip=True) + " " + h).lower()
         if whatsapp is None and ("wa.me/" in h or "api.whatsapp.com" in h or "whatsapp://" in h or "web.whatsapp.com" in h):
             whatsapp = evidencia(url, f"link de WhatsApp: {href}")
+        if ra_slug_site is None:
+            m_ra = re.search(r"reclameaqui\.com\.br/empresa/([a-z0-9][a-z0-9._-]{1,80})", h)
+            if m_ra:
+                ra_slug_site = m_ra.group(1).strip("/")
+                ra_ev_site = evidencia(url, f"link oficial Reclame Aqui no site: {href}")
         for rede in ("instagram", "facebook", "tiktok", "youtube", "pinterest", "linkedin", "twitter", "x.com"):
             if rede not in redes and re.search(rf"(^|//|\.){re.escape(rede)}(\.com)?/", h):
                 redes[rede.replace(".com", "")] = evidencia(url, f"link: {href}")
@@ -768,7 +783,10 @@ def sinais_deterministicos(html, url):
                 politicas[chave] = evidencia(url, f"link '{a.get_text(' ', strip=True)[:60]}': {href}")
         if checkout_terceiro is None and re.search(r"pay\.hotmart|kiwify|eduzz|monetizze|mercadopago\.com\.br/checkout|pagseguro\.uol|pag\.ae|link\.mercadopago", h):
             checkout_terceiro = evidencia(url, f"link de checkout de terceiro: {href}")
-    # Dados estruturados públicos (Schema.org JSON-LD): ajuda muito em lojas SPA/VTEX.
+
+    # Dados estruturados públicos (Schema.org JSON-LD): ajuda muito em lojas SPA/VTEX e traz avaliações de clientes.
+    melhor_rating = None
+    melhor_rating_ev = None
     for obj in _extrair_jsonld(soup):
         same_as = obj.get("sameAs")
         if isinstance(same_as, str):
@@ -776,6 +794,11 @@ def sinais_deterministicos(html, url):
         if isinstance(same_as, list):
             for href in same_as:
                 h = str(href).strip().lower()
+                if ra_slug_site is None:
+                    m_ra = re.search(r"reclameaqui\.com\.br/empresa/([a-z0-9][a-z0-9._-]{1,80})", h)
+                    if m_ra:
+                        ra_slug_site = m_ra.group(1).strip("/")
+                        ra_ev_site = evidencia(url, f"JSON-LD sameAs Reclame Aqui: {href}")
                 for rede in ("instagram", "facebook", "tiktok", "youtube", "pinterest", "linkedin", "twitter", "x.com"):
                     chave = rede.replace(".com", "")
                     if chave not in redes and re.search(rf"(^|//|\.){re.escape(rede)}(\.com)?/", h):
@@ -793,6 +816,74 @@ def sinais_deterministicos(html, url):
         em = obj.get("email")
         if "email" not in s and isinstance(em, str) and "@" in em:
             add("email", True, evidencia(url, f"JSON-LD email: {em.strip()}"))
+        # AggregateRating (avaliação de clientes exibida no site)
+        agg = obj.get("aggregateRating") if isinstance(obj.get("aggregateRating"), dict) else (
+            obj if str(obj.get("@type", "")).lower() == "aggregaterating" else None
+        )
+        if isinstance(agg, dict):
+            try:
+                rv = float(str(agg.get("ratingValue", "")).replace(",", "."))
+                br = float(str(agg.get("bestRating", 5) or 5).replace(",", "."))
+                rc_raw = agg.get("reviewCount") or agg.get("ratingCount") or 0
+                rc = int(float(str(rc_raw).replace(".", "").replace(",", "."))) if rc_raw else 0
+                if 0 < rv <= max(br, 5.0) and br > 0:
+                    if melhor_rating is None or rc > melhor_rating["total_avaliacoes"]:
+                        melhor_rating = {"nota_media": round(rv, 2), "escala_max": round(br, 1), "total_avaliacoes": rc}
+                        melhor_rating_ev = evidencia(
+                            url,
+                            f"JSON-LD AggregateRating: {rv}/{br}" + (f" ({rc} avaliações)" if rc else ""),
+                        )
+            except (TypeError, ValueError):
+                pass
+
+    # Plataformas independentes de avaliação de clientes e selos de reputação no HTML
+    plataformas_review_map = [
+        ("Trustvox (Reclame Aqui)", ["trustvox", "sincere.trustvox", "colt.trustvox"]),
+        ("Yourviews", ["yourviews.com.br", "yv-review", "service.yourviews"]),
+        ("Konfidency", ["konfidency.com.br", "konfidency-reviews"]),
+        ("Ebit", ["ebit.com.br", "imgs.ebit.com.br", "selo-ebit"]),
+        ("Opiniões Verificadas", ["avis-verifies", "opinioesverificadas", "netreviews"]),
+        ("Yotpo", ["staticw2.yotpo.com", "yotpo-widget"]),
+        ("Judge.me", ["judge.me", "jdgm-widget"]),
+        ("Stamped", ["stamped.io"]),
+        ("Loox", ["loox.io"]),
+        ("Bazaarvoice", ["bazaarvoice.com", "bvapi"]),
+        ("PowerReviews", ["powerreviews.com"]),
+        ("Compre & Confie", ["compreconfie.com.br", "selo-compre-confie"]),
+        ("Google Customer Reviews", ["apis.google.com/js/platform.js", "gapi.ratingbadge"]),
+        ("Reclame Aqui (widget/selo)", ["ra-verified-seal", "raichu-beta/selos", "selo-reclame-aqui", "reclameaqui.com.br/empresa/"]),
+    ]
+    plats_review, ev_opiniao = [], []
+    for nome_p, marcas_p in plataformas_review_map:
+        achou = next((mk for mk in marcas_p if mk in baixo_html), None)
+        if achou:
+            plats_review.append(nome_p)
+            ev_opiniao.append(evidencia(url, f"marcador de avaliação/selo no HTML: '{achou}' ({nome_p})"))
+    selos_conf = []
+    if re.search(r"\bra\s*1000\b", texto, re.I) or "ra1000" in baixo_html:
+        selos_conf.append("RA1000 (mencionado no site)")
+        ev_opiniao.append(evidencia(url, "menção a selo RA1000 no site"))
+    if ra_slug_site or "Reclame Aqui (widget/selo)" in plats_review:
+        selos_conf.append("Reclame Aqui (selo/link no site)")
+        if ra_ev_site:
+            ev_opiniao.append(ra_ev_site)
+    if "Ebit" in plats_review:
+        selos_conf.append("Ebit")
+    if "Compre & Confie" in plats_review:
+        selos_conf.append("Compre & Confie")
+
+    if ra_slug_site:
+        add("reclame_aqui_site", {"slug": ra_slug_site, "selo_no_site": True, "url": f"https://www.reclameaqui.com.br/empresa/{ra_slug_site}/"}, ra_ev_site)
+    if melhor_rating or plats_review or selos_conf:
+        if melhor_rating_ev:
+            ev_opiniao.insert(0, melhor_rating_ev)
+        add("opiniao_site", {
+            "nota_media": melhor_rating["nota_media"] if melhor_rating else None,
+            "escala_max": melhor_rating["escala_max"] if melhor_rating else None,
+            "total_avaliacoes": melhor_rating["total_avaliacoes"] if melhor_rating else 0,
+            "plataformas_avaliacao": sorted(set(plats_review)),
+            "selos_confianca": sorted(set(selos_conf)),
+        }, ev_opiniao[:3])
 
     if whatsapp:
         add("whatsapp", True, whatsapp)
@@ -873,6 +964,23 @@ def combinar_sinais(lista):
             elif nome == "politicas":
                 atual["valor"] = {**v_atual, **v_novo}
                 atual["evidencias"] += sinal["evidencias"]
+            elif nome == "opiniao_site":
+                # Combina plataformas/selos e mantém o AggregateRating com mais avaliações
+                melhor_nota = v_atual.get("nota_media")
+                melhor_esc = v_atual.get("escala_max")
+                melhor_tot = v_atual.get("total_avaliacoes") or 0
+                if v_novo.get("nota_media") is not None and (melhor_nota is None or (v_novo.get("total_avaliacoes") or 0) > melhor_tot):
+                    melhor_nota = v_novo["nota_media"]
+                    melhor_esc = v_novo["escala_max"]
+                    melhor_tot = v_novo.get("total_avaliacoes") or 0
+                atual["valor"] = {
+                    "nota_media": melhor_nota,
+                    "escala_max": melhor_esc,
+                    "total_avaliacoes": melhor_tot,
+                    "plataformas_avaliacao": sorted(set(v_atual.get("plataformas_avaliacao") or []) | set(v_novo.get("plataformas_avaliacao") or [])),
+                    "selos_confianca": sorted(set(v_atual.get("selos_confianca") or []) | set(v_novo.get("selos_confianca") or [])),
+                }
+                atual["evidencias"] += sinal["evidencias"]
             elif nome == "parcelamento_max" and v_novo > v_atual:
                 final[nome] = {"valor": v_novo, "evidencias": list(sinal["evidencias"])}
             elif nome == "precos":
@@ -905,6 +1013,24 @@ PASTA_CACHE = Path(__file__).parent / "cache"
 _cache_lock = threading.Lock()
 _procon_mem = None
 _procon_lock = threading.Lock()
+_ra_bloqueado_sessao = False
+_ra_lock = threading.Lock()
+_rdap_br_bloqueado_sessao = False
+_rdap_lock = threading.Lock()
+_consumidor_local = threading.local()
+
+
+def _obter_sessao_consumidor():
+    sess = getattr(_consumidor_local, "sess", None)
+    if sess is None:
+        sess = requests.Session()
+        sess.headers.update({
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json, text/html;q=0.9,*/*;q=0.8",
+            "Accept-Language": "pt-BR,pt;q=0.9",
+        })
+        _consumidor_local.sess = sess
+    return sess
 
 
 def _cache_ler(chave):
@@ -1049,23 +1175,33 @@ def _consultar_cnpj(cnpj, dominio, titulo):
 
 def _consultar_idade_dominio(dominio):
     """Consulta idade do domínio via RDAP, com fallback para Wayback Machine CDX."""
+    global _rdap_br_bloqueado_sessao
     if not dominio:
         return None, None
     cache = _cache_ler(f"idade_{dominio}")
     if cache is None:
         dados = None
-        url_rdap = f"https://rdap.registro.br/domain/{dominio}" if dominio.endswith(".br") else f"https://rdap.org/domain/{dominio}"
-        try:
-            r = http_get(url_rdap, timeout=min(HTTP_TIMEOUT, 8), aceitar_json=True)
-            if r.status_code == 200:
-                j = r.json()
-                reg = next((e.get("eventDate") for e in (j.get("events") or [])
-                            if str(e.get("eventAction", "")).lower() == "registration"), None)
-                if reg:
-                    dados = {"ok": True, "fonte": "RDAP", "url": url_rdap, "data_ref": reg,
-                             "detalhe": f"RDAP registration: {reg[:10]}"}
-        except (ErroColeta, ValueError):
-            dados = None
+        eh_br = dominio.endswith(".br")
+        pular_rdap = False
+        if eh_br:
+            with _rdap_lock:
+                pular_rdap = _rdap_br_bloqueado_sessao
+        if not pular_rdap:
+            url_rdap = f"https://rdap.registro.br/domain/{dominio}" if eh_br else f"https://rdap.org/domain/{dominio}"
+            try:
+                r = http_get(url_rdap, timeout=min(HTTP_TIMEOUT, 6), aceitar_json=True)
+                if r.status_code == 200:
+                    j = r.json()
+                    reg = next((e.get("eventDate") for e in (j.get("events") or [])
+                                if str(e.get("eventAction", "")).lower() == "registration"), None)
+                    if reg:
+                        dados = {"ok": True, "fonte": "RDAP", "url": url_rdap, "data_ref": reg,
+                                 "detalhe": f"RDAP registration: {reg[:10]}"}
+                elif eh_br and r.status_code in (403, 429):
+                    with _rdap_lock:
+                        _rdap_br_bloqueado_sessao = True
+            except (ErroColeta, ValueError):
+                dados = None
 
         if dados is None:
             url_wb = f"https://web.archive.org/cdx/search/cdx?url={dominio}&output=json&fl=timestamp&limit=1"
@@ -1167,9 +1303,392 @@ def _consultar_safe_browsing(url_alvo):
         return None, f"Google Safe Browsing falhou ({type(e).__name__})."
 
 
+def _derivar_slug_ra(slug_site, dominio, titulo, cnpj_dados):
+    """Escolhe o melhor slug candidato no Reclame Aqui (prioriza o link encontrado no próprio site)."""
+    if slug_site:
+        return slug_site
+    raiz = _norm_ascii(_tld(dominio or "").domain)
+    if raiz and len(raiz) >= 2:
+        return re.sub(r"[^a-z0-9-]", "", raiz)
+    fant = _norm_ascii((cnpj_dados or {}).get("nome_fantasia") or titulo or "")
+    slug = re.sub(r"[^a-z0-9]+", "-", fant).strip("-")
+    return slug[:60] if slug else ""
+
+
+def parsear_reclame_aqui_texto(texto_ou_html, url=""):
+    """
+    Extrai métricas do Reclame Aqui a partir de HTML (HTTP 200) ou texto colado manualmente.
+    Retorna dict com classificacao, nota_geral, taxa_resolvidas_pct, taxa_respondidas_pct,
+    voltaria_negocio_pct, nota_consumidor e total_reclamacoes (ou None se nada reconhecido).
+    """
+    if not texto_ou_html:
+        return None
+    if "<html" in texto_ou_html.lower() or "<div" in texto_ou_html.lower():
+        txt = texto_visivel(texto_ou_html)
+    else:
+        txt = re.sub(r"\s+", " ", str(texto_ou_html)).strip()
+    if not txt:
+        return None
+
+    def _pct(padroes):
+        for p in padroes:
+            m = re.search(p, txt, re.I)
+            if m:
+                try:
+                    v = float(m.group(1).replace(",", "."))
+                    if 0 <= v <= 100:
+                        return round(v, 1)
+                except ValueError:
+                    pass
+        return None
+
+    def _nota10(padroes):
+        for p in padroes:
+            m = re.search(p, txt, re.I)
+            if m:
+                try:
+                    v = float(m.group(1).replace(",", "."))
+                    if 0 <= v <= 10:
+                        return round(v, 2)
+                except ValueError:
+                    pass
+        return None
+
+    taxa_resolvidas = _pct([
+        r"(?:[íi]ndice de solu[çc][ãa]o|reclama[çc][õo]es?\s+resolvid[ao]s?|resolveu)\D{0,25}(\d{1,3}(?:[.,]\d{1,2})?)\s*%",
+        r"(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*(?:das\s+reclama[çc][õo]es\s+resolvid[ao]s?|resolvid[ao]s?|de\s+solu[çc][ãa]o)",
+    ])
+    taxa_respondidas = _pct([
+        r"(?:reclama[çc][õo]es?\s+respondidas?|respondeu)\D{0,25}(\d{1,3}(?:[.,]\d{1,2})?)\s*%",
+        r"(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*(?:das\s+reclama[çc][õo]es\s+respondidas?|respondidas)",
+    ])
+    voltaria = _pct([
+        r"(?:voltariam?\s+a\s+fazer\s+neg[óo]cio)\D{0,25}(\d{1,3}(?:[.,]\d{1,2})?)\s*%",
+        r"(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*(?:voltariam?\s+a\s+fazer\s+neg[óo]cio)",
+    ])
+    nota_geral = _nota10([
+        r"(?:nota\s+(?:geral|reclame\s+aqui|da\s+empresa))\D{0,20}(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:/\s*10)?",
+        r"(\d{1,2}[.,]\d)\s*/\s*10",
+    ])
+    nota_consumidor = _nota10([
+        r"(?:nota\s+do\s+consumidor)\D{0,20}(\d{1,2}(?:[.,]\d{1,2})?)",
+    ])
+    total_rec = None
+    m_tot = re.search(r"(\d{1,3}(?:\.\d{3})+|\d{1,6})\s+reclama[çc][õo]es\s*(?:recebidas|registradas|no\s+per[íi]odo)?", txt, re.I)
+    if m_tot:
+        try:
+            total_rec = int(m_tot.group(1).replace(".", ""))
+        except ValueError:
+            total_rec = None
+
+    classificacao = None
+    for selo in ("RA1000", "NÃO RECOMENDADA", "NAO RECOMENDADA", "ÓTIMO", "OTIMO", "REGULAR", "RUIM", "BOM"):
+        if re.search(rf"\b{re.escape(selo)}\b", txt, re.I):
+            classificacao = selo.replace("NAO ", "NÃO ").replace("OTIMO", "ÓTIMO")
+            break
+
+    if all(x is None for x in (taxa_resolvidas, taxa_respondidas, voltaria, nota_geral, nota_consumidor, classificacao)):
+        return None
+    return {
+        "classificacao": classificacao or "desconhecido",
+        "nota_geral": nota_geral,
+        "taxa_resolvidas_pct": taxa_resolvidas,
+        "taxa_respondidas_pct": taxa_respondidas,
+        "voltaria_negocio_pct": voltaria,
+        "nota_consumidor": nota_consumidor,
+        "total_reclamacoes": total_rec,
+        "url": url,
+    }
+
+
+def _consultar_reclame_aqui(slug_site, dominio, titulo, cnpj_dados):
+    """
+    Tenta uma única requisição simples ao Reclame Aqui (sem contornar bloqueio anti-robô).
+    Se receber HTTP 403/Cloudflare, registra 'fonte_indisponivel' com URL clicável para conferência manual.
+    """
+    global _ra_bloqueado_sessao
+    slug = _derivar_slug_ra(slug_site, dominio, titulo, cnpj_dados)
+    if not slug:
+        return None, None
+    url_ra = f"https://www.reclameaqui.com.br/empresa/{slug}/"
+    cache = _cache_ler(f"ra_{slug}")
+    if cache is None:
+        with _ra_lock:
+            ja_bloqueado = _ra_bloqueado_sessao
+        if ja_bloqueado:
+            dados = {
+                "ok": False,
+                "status_coleta": "fonte_indisponivel",
+                "slug": slug,
+                "url": url_ra,
+                "motivo": "Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
+            }
+        else:
+            try:
+                r = http_get(url_ra, timeout=min(HTTP_TIMEOUT, 8))
+                if r.status_code == 200 and not _parece_captcha(r.text):
+                    parsed = parsear_reclame_aqui_texto(r.text, url=url_ra)
+                    if parsed:
+                        dados = {"ok": True, "status_coleta": "ok", "slug": slug, **parsed}
+                    else:
+                        dados = {
+                            "ok": False,
+                            "status_coleta": "sem_resultado",
+                            "slug": slug,
+                            "url": url_ra,
+                            "motivo": "Página do Reclame Aqui sem métricas públicas legíveis no HTML inicial",
+                        }
+                elif r.status_code == 404:
+                    dados = {
+                        "ok": False,
+                        "status_coleta": "sem_resultado",
+                        "slug": slug,
+                        "url": url_ra,
+                        "motivo": f"Slug '{slug}' não encontrado no Reclame Aqui (HTTP 404)",
+                    }
+                else:
+                    with _ra_lock:
+                        if r.status_code in (403, 429):
+                            _ra_bloqueado_sessao = True
+                    dados = {
+                        "ok": False,
+                        "status_coleta": "fonte_indisponivel",
+                        "slug": slug,
+                        "url": url_ra,
+                        "motivo": f"Reclame Aqui bloqueou acesso automatizado (HTTP {r.status_code} / proteção anti-robô)",
+                    }
+            except ErroColeta as e:
+                dados = {
+                    "ok": False,
+                    "status_coleta": "fonte_indisponivel",
+                    "slug": slug,
+                    "url": url_ra,
+                    "motivo": f"Reclame Aqui indisponível ({e})",
+                }
+        _cache_salvar(f"ra_{slug}", dados)
+        cache = dados
+
+    valor = {
+        "status_coleta": cache.get("status_coleta", "fonte_indisponivel"),
+        "slug": slug,
+        "url": url_ra,
+        "selo_no_site": bool(slug_site),
+        "classificacao": cache.get("classificacao", "desconhecido"),
+        "nota_geral": cache.get("nota_geral"),
+        "taxa_resolvidas_pct": cache.get("taxa_resolvidas_pct"),
+        "taxa_respondidas_pct": cache.get("taxa_respondidas_pct"),
+        "voltaria_negocio_pct": cache.get("voltaria_negocio_pct"),
+        "nota_consumidor": cache.get("nota_consumidor"),
+        "total_reclamacoes": cache.get("total_reclamacoes"),
+        "motivo": cache.get("motivo", ""),
+    }
+    if cache.get("ok"):
+        trecho = (
+            f"Reclame Aqui ({valor['classificacao']}): nota {valor['nota_geral'] or '-'}, "
+            f"resolvidas {valor['taxa_resolvidas_pct'] or '-'}%, respondidas {valor['taxa_respondidas_pct'] or '-'}%, "
+            f"voltaria {valor['voltaria_negocio_pct'] or '-'}%"
+        )
+        ev = evidencia(url_ra, trecho, fonte="Reclame Aqui")
+        return {"valor": valor, "evidencias": [ev], "_fonte": "Reclame Aqui"}, None
+    return {"valor": valor, "evidencias": [], "_fonte": None}, cache.get("motivo")
+
+
+def _match_empresa_consumidor(candidato_label, candidato_assuntos, raiz_dom, termos_marca):
+    """
+    Valida rigorosamente se uma empresa do Consumidor.gov.br corresponde à loja analisada,
+    evitando homônimos. Retorna pontuação > 0 se for match confiável, senão 0.
+    """
+    lab = _norm_ascii(candidato_label)
+    lab_clean = re.sub(r"[^a-z0-9]", "", lab)
+    if not lab_clean:
+        return 0
+    # Remover sufixos genéricos do rótulo (ex.: "- loja física", "- e-commerce", ".com.br")
+    lab_base = re.sub(r"\s*[-/]\s*(loja fisica|online|e-?commerce|site|marketplace|s/?a|ltda).*$", "", lab).strip()
+    lab_base_clean = re.sub(r"[^a-z0-9]", "", lab_base)
+    raiz_clean = re.sub(r"[^a-z0-9]", "", _norm_ascii(raiz_dom))
+
+    score = 0
+    if raiz_clean and len(raiz_clean) >= 4:
+        if lab_base_clean == raiz_clean or lab_clean == raiz_clean:
+            score = 100
+        elif lab_base_clean.startswith(raiz_clean) and len(lab_base_clean) <= len(raiz_clean) + 6:
+            score = 85
+        elif raiz_clean.startswith(lab_base_clean) and len(lab_base_clean) >= 5 and (len(raiz_clean) - len(lab_base_clean) <= 6):
+            # Ex.: raiz "lojasrenner" vs label "renner" ou "insiderstore" vs "insider" (só com sufixo loja/store)
+            suf = raiz_clean[len(lab_base_clean):]
+            if suf in ("store", "loja", "lojas", "shop", "oficial", "br", "brasil", "online"):
+                score = 80
+            elif raiz_clean.startswith(("lojas", "loja")) and raiz_clean.endswith(lab_base_clean):
+                score = 80
+
+    if score == 0:
+        for termo in termos_marca:
+            tc = re.sub(r"[^a-z0-9]", "", _norm_ascii(termo))
+            if len(tc) >= 5 and (lab_base_clean == tc or (lab_clean == tc)):
+                score = 90
+                break
+
+    if score == 0:
+        return 0
+
+    # Desempate: preferir canal e-commerce/online sobre loja física ou cartão financeiro
+    ass = _norm_ascii(candidato_assuntos)
+    if any(k in lab for k in ("online", "e-commerce", "ecommerce", ".com", "site")) or "comercio eletronico" in ass:
+        score += 10
+    if "loja fisica" in lab or "lojas fisicas" in lab:
+        score -= 8
+    if any(k in ass for k in ("banco", "financeir", "cartao", "seguro", "telefonia", "plano de saude")) and "comercio" not in ass:
+        score -= 25
+    return score
+
+
+def _consultar_consumidor_gov(dominio, titulo, cnpj_dados):
+    """
+    Consulta dados públicos oficiais do Consumidor.gov.br (SENACON / Ministério da Justiça):
+    índice de solução (taxa de reclamações resolvidas), satisfação do atendimento (1-5),
+    índice de resposta (%) e prazo médio de resposta (dias). Com cache em disco.
+    """
+    if not dominio:
+        return None, None
+    cache = _cache_ler(f"consumidor_{dominio}")
+    if cache is None:
+        raiz = _norm_ascii(_tld(dominio).domain)
+        termos = []
+        # 1) nome fantasia do CNPJ (quando disponível e significativo)
+        fant = str((cnpj_dados or {}).get("nome_fantasia") or "").strip()
+        if fant and len(fant) >= 3:
+            termos.append(fant)
+        # 2) raiz do domínio (limpando prefixo/sufixo comum para busca)
+        if raiz and len(raiz) >= 3:
+            termos.append(raiz)
+            raiz_limpa = re.sub(r"^(lojas|loja|use)|(?:store|shop|oficial|brasil)$", "", raiz)
+            if len(raiz_limpa) >= 4 and raiz_limpa != raiz:
+                termos.append(raiz_limpa)
+        # 3) primeira parte do título (antes de | ou -)
+        t_marca = re.split(r"\s*[-|–—:]\s*", str(titulo or "").strip())[0].strip()
+        if 3 <= len(t_marca) <= 32:
+            termos.append(t_marca)
+
+        # Deduplicar queries mantendo ordem (máx. 2 buscas)
+        queries, vistos_q = [], set()
+        for q in termos:
+            qn = _norm_ascii(q).strip()
+            if len(qn) >= 3 and qn not in vistos_q:
+                vistos_q.add(qn)
+                queries.append(q)
+            if len(queries) >= 2:
+                break
+
+        dados = {"ok": False, "encontrado": False, "motivo": "Empresa não localizada no Consumidor.gov.br"}
+        try:
+            checar_host_publico("www.consumidor.gov.br")
+            sess = _obter_sessao_consumidor()
+            melhor = None
+            melhor_score = 0
+            for q in queries:
+                r = sess.post(
+                    "https://www.consumidor.gov.br/pages/empresa/listarPorNome.json",
+                    data={"query": q},
+                    timeout=min(HTTP_TIMEOUT, 8),
+                )
+                if r.status_code != 200:
+                    continue
+                try:
+                    lista = r.json()
+                except ValueError:
+                    continue
+                if not isinstance(lista, list):
+                    continue
+                for cand in lista:
+                    val_id = str(cand.get("value") or "")
+                    if not val_id or val_id in ("-1", "-2"):
+                        continue
+                    sc = _match_empresa_consumidor(
+                        cand.get("label", ""),
+                        cand.get("assuntos", ""),
+                        raiz,
+                        termos,
+                    )
+                    if sc > melhor_score:
+                        melhor_score = sc
+                        melhor = cand
+                if melhor_score >= 95:
+                    break
+
+            if melhor and melhor_score >= 70:
+                emp_id = melhor["value"]
+                perfil = None
+                periodo_label = "6 meses"
+                for aba, per, rot in (("DIAS", 180, "6 meses"), ("TODAS", 999, "histórico")):
+                    rp = sess.get(
+                        f"https://www.consumidor.gov.br/pages/empresa/{emp_id}/aba/{aba}/periodo/{per}/perfil.json",
+                        timeout=min(HTTP_TIMEOUT, 8),
+                    )
+                    if rp.status_code == 200:
+                        try:
+                            jp = rp.json()
+                            if isinstance(jp, dict) and (jp.get("totalReclamacoes") or 0) > 0:
+                                perfil = jp
+                                periodo_label = rot
+                                break
+                        except ValueError:
+                            pass
+
+                if perfil:
+                    url_emp = f"https://www.consumidor.gov.br/pages/indicador/empresa/abrir?idPriEmpresa={emp_id}"
+                    dados = {
+                        "ok": True,
+                        "encontrado": True,
+                        "empresa": str(melhor.get("label") or "").strip(),
+                        "segmentos": str(melhor.get("assuntos") or "").strip(),
+                        "periodo": periodo_label,
+                        "url": url_emp,
+                        "total_reclamacoes": int(perfil.get("totalReclamacoes") or 0),
+                        "taxa_resolvidas_pct": perfil.get("indicadorSolucao"),
+                        "satisfacao_1_5": perfil.get("indicadorSatisfacaoAtendimento"),
+                        "taxa_respondidas_pct": perfil.get("indicadorReclamcoesRespondidas"),
+                        "prazo_medio_dias": perfil.get("indicadorPrazoMedioRespostas"),
+                    }
+                else:
+                    dados = {
+                        "ok": False,
+                        "encontrado": False,
+                        "motivo": f"Empresa '{melhor.get('label')}' sem reclamações finalizadas no Consumidor.gov.br",
+                    }
+        except Exception as e:
+            dados = {"ok": False, "encontrado": False, "motivo": f"Consumidor.gov.br indisponível ({type(e).__name__})"}
+
+        _cache_salvar(f"consumidor_{dominio}", dados)
+        cache = dados
+
+    if not cache.get("ok"):
+        return None, cache.get("motivo")
+
+    valor = {
+        "encontrado": True,
+        "empresa": cache["empresa"],
+        "segmentos": cache.get("segmentos", ""),
+        "periodo": cache.get("periodo", "6 meses"),
+        "url": cache["url"],
+        "total_reclamacoes": cache["total_reclamacoes"],
+        "taxa_resolvidas_pct": cache["taxa_resolvidas_pct"],
+        "satisfacao_1_5": cache["satisfacao_1_5"],
+        "taxa_respondidas_pct": cache["taxa_respondidas_pct"],
+        "prazo_medio_dias": cache["prazo_medio_dias"],
+    }
+    trecho = (
+        f"Consumidor.gov.br ({valor['empresa']}, {valor['periodo']}): "
+        f"{valor['total_reclamacoes']} reclamações | Índice de solução {valor['taxa_resolvidas_pct']}% | "
+        f"Satisfação {valor['satisfacao_1_5']}/5 | Respondidas {valor['taxa_respondidas_pct']}% | "
+        f"Prazo médio {valor['prazo_medio_dias']} dias"
+    )
+    ev = evidencia(valor["url"], trecho, fonte="Consumidor.gov.br")
+    return {"valor": valor, "evidencias": [ev], "_fonte": "Consumidor.gov.br"}, None
+
+
 def consultar_fontes_externas(info, s):
     """
-    Consulta BrasilAPI/CNPJá, RDAP/Wayback, Procon-SP e (se houver chave) Safe Browsing.
+    Consulta BrasilAPI/CNPJá, RDAP/Wayback, Procon-SP, Reclame Aqui, Consumidor.gov.br e Safe Browsing.
     Devolve (sinais_externos, fontes_consultadas, limitacoes, alertas).
     """
     externos, fontes, limitacoes, alertas = {}, [], [], []
@@ -1177,58 +1696,93 @@ def consultar_fontes_externas(info, s):
     url_norm = info.get("url_normalizada") or ""
     cnpj = (s.get("cnpj") or {}).get("valor") if isinstance(s, dict) else None
     titulo = (s.get("titulo") or {}).get("valor", "") if isinstance(s, dict) else ""
+    ra_site = (s.get("reclame_aqui_site") or {}).get("valor") if isinstance(s, dict) else None
+    slug_site = (ra_site or {}).get("slug") if isinstance(ra_site, dict) else None
 
-    # 1. BrasilAPI / CNPJá (somente quando há CNPJ válido encontrado no site)
-    if cnpj:
-        res_cnpj, err_cnpj = _consultar_cnpj(cnpj, dominio, titulo)
-        if res_cnpj:
-            fonte_c = res_cnpj.pop("_fonte")
-            externos["cnpj_dados"] = res_cnpj
-            fontes.append(fonte_c)
-        elif err_cnpj:
-            limitacoes.append(f"Consulta de CNPJ ({cnpj}): {err_cnpj}")
+    # 1. BrasilAPI / CNPJá (precisamos do nome fantasia antes de buscar Consumidor.gov.br)
+    # 2. Idade do domínio, Procon-SP, Reclame Aqui e Safe Browsing rodam em paralelo!
+    cnpj_dados_val = None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        fut_cnpj = pool.submit(_consultar_cnpj, cnpj, dominio, titulo) if cnpj else None
+        fut_idade = pool.submit(_consultar_idade_dominio, dominio)
+        fut_procon = pool.submit(_carregar_procon)
+        fut_sb = pool.submit(_consultar_safe_browsing, url_norm)
 
-    # 2. Idade do domínio (RDAP + fallback Wayback Machine)
-    res_idade, err_idade = _consultar_idade_dominio(dominio)
-    if res_idade:
-        fonte_i = res_idade.pop("_fonte")
-        externos["idade_dominio_meses"] = res_idade
-        fontes.append(fonte_i)
-    elif err_idade:
-        limitacoes.append(f"Idade do domínio ({dominio}): {err_idade}")
+        if fut_cnpj is not None:
+            res_cnpj, err_cnpj = fut_cnpj.result()
+            if res_cnpj:
+                fonte_c = res_cnpj.pop("_fonte")
+                externos["cnpj_dados"] = res_cnpj
+                cnpj_dados_val = res_cnpj.get("valor")
+                fontes.append(fonte_c)
+            elif err_cnpj:
+                limitacoes.append(f"Consulta de CNPJ ({cnpj}): {err_cnpj}")
 
-    # 3. Procon-SP "Evite esses Sites"
-    procon = _carregar_procon()
-    if procon.get("ok"):
-        fontes.append("Procon-SP")
-        match = procon["por_dom"].get(dominio) or (procon["por_cnpj"].get(cnpj) if cnpj else None)
-        url_procon = "https://sistemas.procon.sp.gov.br/evitesite/list/evitesites.php"
-        if match:
-            trecho = (f"Listado no Procon-SP 'Evite esses Sites': {match['site']} — "
-                      f"{match['empresa']} (CNPJ {match['cnpj'] or '-'}, inclusão {match['inclusao']})")
-            ev = evidencia(url_procon, trecho, fonte="Procon-SP")
-            externos["procon"] = {"valor": {"encontrado": True, **match}, "evidencias": [ev]}
-            externos["reputacao_resumo"] = {
-                "valor": {"fonte": "Procon-SP", "encontrado": True, **match},
-                "evidencias": [ev],
-            }
-            alertas.append({"alerta": "Site/CNPJ presente na lista Procon-SP 'Evite esses Sites'",
-                            "fonte": "Procon-SP", "url": url_procon, "trecho": trecho})
+        # Reclame Aqui e Consumidor.gov.br em paralelo (usando cnpj_dados_val já pronto)
+        fut_ra = pool.submit(_consultar_reclame_aqui, slug_site, dominio, titulo, cnpj_dados_val)
+        fut_cg = pool.submit(_consultar_consumidor_gov, dominio, titulo, cnpj_dados_val)
+
+        res_idade, err_idade = fut_idade.result()
+        if res_idade:
+            fonte_i = res_idade.pop("_fonte")
+            externos["idade_dominio_meses"] = res_idade
+            fontes.append(fonte_i)
+        elif err_idade:
+            limitacoes.append(f"Idade do domínio ({dominio}): {err_idade}")
+
+        procon = fut_procon.result()
+        if procon.get("ok"):
+            fontes.append("Procon-SP")
+            match = procon["por_dom"].get(dominio) or (procon["por_cnpj"].get(cnpj) if cnpj else None)
+            url_procon = "https://sistemas.procon.sp.gov.br/evitesite/list/evitesites.php"
+            if match:
+                trecho = (f"Listado no Procon-SP 'Evite esses Sites': {match['site']} — "
+                          f"{match['empresa']} (CNPJ {match['cnpj'] or '-'}, inclusão {match['inclusao']})")
+                ev = evidencia(url_procon, trecho, fonte="Procon-SP")
+                externos["procon"] = {"valor": {"encontrado": True, **match}, "evidencias": [ev]}
+                alertas.append({"alerta": "Site/CNPJ presente na lista Procon-SP 'Evite esses Sites'",
+                                "fonte": "Procon-SP", "url": url_procon, "trecho": trecho})
+            else:
+                externos["procon"] = {"valor": {"encontrado": False}, "evidencias": []}
         else:
-            externos["procon"] = {"valor": {"encontrado": False}, "evidencias": []}
-    else:
-        limitacoes.append(procon.get("motivo", "Procon-SP indisponível."))
+            limitacoes.append(procon.get("motivo", "Procon-SP indisponível."))
 
-    # 4. Safe Browsing (opcional, só se houver chave)
-    res_sb, err_sb = _consultar_safe_browsing(url_norm)
-    if res_sb:
-        fonte_sb = res_sb.pop("_fonte")
-        externos["safe_browsing"] = res_sb
-        fontes.append(fonte_sb)
-        if res_sb["valor"].get("ameacas"):
-            alertas.append({"alerta": f"Google Safe Browsing sinalizou: {', '.join(res_sb['valor']['ameacas'])}",
-                            "fonte": fonte_sb, "url": url_norm, "trecho": res_sb["evidencias"][0]["trecho"]})
-    elif err_sb:
-        limitacoes.append(err_sb)
+        res_ra, err_ra = fut_ra.result()
+        if res_ra:
+            fonte_ra = res_ra.pop("_fonte")
+            externos["reclame_aqui"] = res_ra
+            if fonte_ra:
+                fontes.append(fonte_ra)
+            if err_ra:
+                limitacoes.append(f"Reclame Aqui ({res_ra['valor']['url']}): {err_ra}")
+
+        res_cg, err_cg = fut_cg.result()
+        if res_cg:
+            fonte_cg = res_cg.pop("_fonte")
+            externos["consumidor_gov"] = res_cg
+            fontes.append(fonte_cg)
+            val_cg = res_cg["valor"]
+            sol = val_cg.get("taxa_resolvidas_pct")
+            resp = val_cg.get("taxa_respondidas_pct")
+            if (sol is not None and sol < 60) or (resp is not None and resp < 70):
+                alertas.append({
+                    "alerta": f"Consumidor.gov.br ({val_cg['empresa']}): taxa de solução {sol}% e resposta {resp}% ({val_cg['total_reclamacoes']} reclamações)",
+                    "fonte": "Consumidor.gov.br",
+                    "url": val_cg["url"],
+                    "trecho": res_cg["evidencias"][0]["trecho"],
+                })
+        elif err_cg and "não localizada" not in err_cg.lower():
+            limitacoes.append(err_cg)
+
+        res_sb, err_sb = fut_sb.result()
+        if res_sb:
+            fonte_sb = res_sb.pop("_fonte")
+            externos["safe_browsing"] = res_sb
+            fontes.append(fonte_sb)
+            if res_sb["valor"].get("ameacas"):
+                alertas.append({"alerta": f"Google Safe Browsing sinalizou: {', '.join(res_sb['valor']['ameacas'])}",
+                                "fonte": fonte_sb, "url": url_norm, "trecho": res_sb["evidencias"][0]["trecho"]})
+        elif err_sb:
+            limitacoes.append(err_sb)
 
     return externos, sorted(set(fontes)), limitacoes, alertas

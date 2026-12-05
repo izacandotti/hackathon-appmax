@@ -136,6 +136,11 @@
               <span class="material-symbols-outlined text-title-md" aria-hidden="true">table_rows</span>
               <span>Tabela</span>
             </button>
+            <button type="button" data-nav="ranking" class="nav-btn relative flex items-center gap-gutter-sm rounded-DEFAULT px-gutter-md py-gutter-sm font-label text-label-md text-left transition-colors duration-state-change">
+              <span class="nav-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-lilac-accent" aria-hidden="true"></span>
+              <span class="material-symbols-outlined text-title-md nav-star-icon" aria-hidden="true">star</span>
+              <span>Ranking</span>
+            </button>
           </div>
 
           <div class="flex flex-col gap-gutter-xs">
@@ -179,6 +184,24 @@
               <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_downward</span>
             </button>
           </header>
+
+          <!-- Banner dinâmico de execução ao vivo (visível em Cards, Tabela e Fila durante lote) -->
+          <div id="live-batch-banner" class="hidden rounded-lg bg-surface border border-border-subtle p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-lilac-accent pulse-dot shrink-0" aria-hidden="true"></span>
+                <span id="live-banner-title" class="font-label text-label-md text-ink-primary tabular-nums">Processando lote ao vivo…</span>
+                <span id="live-banner-eta" class="text-label-sm text-ink-muted tabular-nums"></span>
+              </div>
+              <button id="live-banner-cancel" type="button" class="rounded-full bg-surface-muted text-risk-blocked px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-risk-blocked hover:text-surface transition-colors duration-state-change">
+                Cancelar
+              </button>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-surface-muted overflow-hidden">
+              <div id="live-banner-bar" class="h-full bg-lilac-accent rounded-full transition-all duration-state-change" style="width: 4%"></div>
+            </div>
+            <div id="live-banner-inflight" class="flex flex-wrap items-center gap-gutter-xs text-label-sm text-ink-secondary"></div>
+          </div>
 
           <!-- Toast discreto para feedback de ações -->
           <div id="toast-banner" class="hidden rounded-full bg-surface border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary inline-flex items-center justify-between gap-gutter-md self-start">
@@ -420,6 +443,45 @@
             </section>
 
             <!-- ============================================================ -->
+            <!-- VIEW 4B: RANKING DE COMPATIBILIDADE POR PRODUTO              -->
+            <!-- ============================================================ -->
+            <section id="view-ranking" class="hidden flex flex-col gap-gutter-lg">
+              <div class="flex flex-col gap-gutter-sm">
+                <h1 class="font-display text-display-lg-mobile md:text-display-lg text-ink-primary text-balance">
+                  Ranking de Compatibilidade<br>por Produto
+                </h1>
+                <p class="text-body-md text-ink-secondary max-w-prose text-pretty">
+                  Para cada produto Appmax, as lojas que mais ganhariam com ele e os sinais do site que justificam a posição. Escolha o produto na lista ao lado.
+                </p>
+              </div>
+
+              <!-- Card lavanda do produto selecionado -->
+              <div class="rounded-lg bg-squad-enterprise text-on-squad-enterprise p-gutter-xl flex flex-col gap-gutter-md">
+                <div class="flex flex-wrap items-start justify-between gap-gutter-lg">
+                  <div class="flex flex-col gap-gutter-sm max-w-xl">
+                    <h2 id="ranking-product-title" class="font-headline text-headline-lg text-ink-primary">Carregando…</h2>
+                    <p id="ranking-product-desc" class="text-body-md text-ink-secondary"></p>
+                    <div id="ranking-product-signals" class="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs"></div>
+                  </div>
+
+                  <div class="flex flex-col items-end shrink-0">
+                    <span id="ranking-product-count" class="font-display text-display-lg text-ink-primary tabular-nums">0</span>
+                    <span class="text-body-sm text-ink-secondary">leads com fit alto</span>
+                  </div>
+                </div>
+
+                <div class="border-t border-ink-primary/10 pt-gutter-md">
+                  <p id="ranking-product-limitation" class="text-body-sm text-ink-secondary"></p>
+                </div>
+              </div>
+
+              <!-- Lista ranqueada em painel branco -->
+              <div aria-label="Lojas ranqueadas para o produto selecionado" class="bg-surface rounded-lg p-gutter-lg">
+                <ol id="ranking-store-list" class="divide-y divide-border-subtle"></ol>
+              </div>
+            </section>
+
+            <!-- ============================================================ -->
             <!-- VIEW 5: MÉTODO E FONTES                                      -->
             <!-- ============================================================ -->
             <section id="view-metodo" class="hidden flex flex-col gap-gutter-lg max-w-5xl">
@@ -655,6 +717,39 @@
           </div>
         </section>
 
+      </aside>
+
+      <!-- ================================================================== -->
+      <!-- COLUNA DIREITA (~340px) — ativa na visão Ranking por Produto       -->
+      <!-- ================================================================== -->
+      <aside id="right-panel-ranking" class="hidden w-full xl:w-[340px] flex flex-col gap-gutter-md shrink-0">
+        <!-- Painel: Produtos -->
+        <section class="bg-surface rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <h2 class="font-headline text-headline-sm text-ink-primary">Produtos</h2>
+            <span class="text-label-sm text-ink-muted">leads com fit alto</span>
+          </div>
+
+          <ul id="ranking-products-listbox" class="flex flex-col gap-gutter-xs" role="listbox" aria-label="Selecionar produto Appmax"></ul>
+
+          <p id="ranking-excluded-note" class="text-label-sm text-ink-muted border-t border-border-subtle pt-gutter-md">
+            Compra Protegida fora do ranking: requisitos de elegibilidade não confirmados.
+          </p>
+        </section>
+
+        <!-- Painel: Como o fit é medido -->
+        <section class="bg-surface rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <h2 class="font-headline text-headline-sm text-ink-primary">Como o fit é medido</h2>
+          <p class="text-body-sm text-ink-secondary">
+            Cada sinal encontrado no site soma pontos para o produto. Só entram lojas analisáveis e não bloqueadas. Empate: maior potencial geral.
+          </p>
+          <button id="export-ranking-csv-btn" type="button" class="w-full rounded-full bg-primary text-on-primary py-gutter-sm px-gutter-lg font-label text-label-lg hover:bg-ink-secondary transition-colors duration-state-change">
+            Exportar ranking (CSV)
+          </button>
+          <button id="export-ranking-all-csv-btn" type="button" class="w-full rounded-full bg-surface text-ink-primary border border-border-subtle py-gutter-xs px-gutter-md font-label text-label-sm hover:bg-surface-muted transition-colors duration-state-change">
+            Exportar todos os produtos (CSV)
+          </button>
+        </section>
       </aside>
 
     </div>

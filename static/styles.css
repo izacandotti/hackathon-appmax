@@ -239,8 +239,18 @@ dialog.editorial-dialog::backdrop {
   animation: softPulse 1.4s ease-in-out infinite;
 }
 
+@keyframes cardArrive {
+  0% { opacity: 0.25; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.card-arrive {
+  animation: cardArrive 260ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pulse-dot {
+  .pulse-dot,
+  .card-arrive {
     animation: none;
   }
   *, *::before, *::after {

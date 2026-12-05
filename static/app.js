@@ -16,7 +16,8 @@
       by_squad: { Enterprise: 0, Growth: 0, Digital: 0, 'Long tail': 0, 'Não analisável': 0 },
     },
     defaultCsv: { exists: false, filename: '', count: 0, preview: [] },
-    job: { active: false, job_id: null, processed: 0, total: 0, current_url: '', status: 'idle', message: '' },
+    job: { active: false, job_id: null, processed: 0, total: 0, current_url: '', in_flight: [], elapsed_s: 0, eta_s: null, status: 'idle', message: '' },
+    recentKeys: new Set(),
     config: {
       llm_provider: 'anthropic',
       llm_model: 'claude-sonnet-5-5',
@@ -35,6 +36,8 @@
     selectedKey: null, // `${id}::${url_original}`
     pendingCsv: null,  // { filename, rows: [{id, url_bruta}] }
     pendingUrls: [],   // string[]
+    ranking: null,     // resposta de GET /api/ranking
+    selectedProductId: null,
     docs: null,
     docTab: 'metodo',
     eventSource: null,
@@ -240,6 +243,7 @@
     analise: 'Análise: Cards — Raio-X 360',
     tabela: 'Análise: Tabela — Raio-X 360',
     fila: 'Fila de Prospecção — Raio-X 360',
+    ranking: 'Ranking de Compatibilidade por Produto — Raio-X 360',
     metodo: 'Método e Fontes — Raio-X 360',
     configuracoes: 'Configurações — Raio-X 360',
   };
@@ -251,6 +255,12 @@
     }
     state.view = target;
     document.title = PAGE_TITLES[target] || 'Raio-X 360';
+
+    // Ajustar placeholder da barra de busca
+    const searchEl = document.getElementById('global-search');
+    if (searchEl) {
+      searchEl.placeholder = target === 'ranking' ? 'Buscar loja ou produto' : 'Buscar loja ou URL';
+    }
 
     // Atualizar estado da sidebar
     const activeNavKey = target === 'entrada' ? 'analise' : target;
@@ -264,6 +274,10 @@
       btn.classList.toggle('hover:text-on-sidebar', !isCurrent);
       const ind = btn.querySelector('.nav-indicator');
       if (ind) ind.classList.toggle('hidden', !isCurrent);
+      const starIcon = btn.querySelector('.nav-star-icon');
+      if (starIcon) {
+        starIcon.style.fontVariationSettings = isCurrent ? "'FILL' 1" : "'FILL' 0";
+      }
     });
 
     // Alternar views visíveis
@@ -272,6 +286,7 @@
       analise: 'view-cards',
       tabela: 'view-tabela',
       fila: 'view-fila',
+      ranking: 'view-ranking',
       metodo: 'view-metodo',
       configuracoes: 'view-configuracoes',
     };
@@ -280,29 +295,86 @@
       if (el) el.classList.toggle('hidden', k !== target);
     });
 
-    // Coluna direita (~340px) ativa SOMENTE no modo Análise (Cards)
-    const showRight = target === 'analise';
-    const rightPanel = document.getElementById('right-panel');
-    const shell = document.getElementById('workspace-shell');
-    if (rightPanel) rightPanel.classList.toggle('hidden', !showRight);
-    if (shell) {
-      shell.classList.toggle('xl:grid-cols-[1fr_340px]', showRight);
-    }
+    // Coluna direita (~340px) ativa na visão Análise (Cards) e na visão Ranking por Produto
+    const showRightCards = target === 'analise';
+    const showRightRanking = target === 'ranking';
+    const showAnyRight = showRightCards || showRightRanking;
+    document.getElementById('right-panel')?.classList.toggle('hidden', !showRightCards);
+    document.getElementById('right-panel-ranking')?.classList.toggle('hidden', !showRightRanking);
+    document.getElementById('workspace-shell')?.classList.toggle('xl:grid-cols-[1fr_340px]', showAnyRight);
 
     if (target === 'metodo' && !state.docs) {
       loadDocs();
+    }
+    if (target === 'ranking') {
+      loadRanking();
     }
 
     renderCurrentView();
   }
 
-  function renderCurrentView() {
+  function formatSeconds(sec) {
+    if (sec === null || sec === undefined || Number.isNaN(Number(sec))) return '';
+    const s = Math.max(0, Math.round(Number(sec)));
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}m ${rem < 10 ? '0' : ''}${rem}s`;
+  }
+
+  function renderLiveBanner() {
+    const banner = document.getElementById('live-batch-banner');
+    if (!banner) return;
+    const job = state.job || {};
+    if (!job.active) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.classList.remove('hidden');
+    const proc = job.processed || 0;
+    const tot = job.total || 0;
+    const pct = tot > 0 ? Math.round((proc / tot) * 100) : 0;
+
+    const titleEl = document.getElementById('live-banner-title');
+    if (titleEl) {
+      titleEl.textContent = `Processando ao vivo · ${proc} de ${tot} concluídas (${pct}%) — resultados já disponíveis abaixo`;
+    }
+    const etaEl = document.getElementById('live-banner-eta');
+    if (etaEl) {
+      const bits = [];
+      if (job.elapsed_s > 0) bits.push(`tempo ${formatSeconds(job.elapsed_s)}`);
+      if (job.eta_s != null && proc > 0 && proc < tot) bits.push(`~${formatSeconds(job.eta_s)} restantes`);
+      etaEl.textContent = bits.join(' · ');
+    }
+    const barEl = document.getElementById('live-banner-bar');
+    if (barEl) barEl.style.width = `${Math.max(4, pct)}%`;
+
+    const inflightEl = document.getElementById('live-banner-inflight');
+    if (inflightEl) {
+      const fl = job.in_flight || [];
+      if (fl.length > 0) {
+        inflightEl.innerHTML = `<span class="text-ink-muted">Em andamento agora:</span>` + fl.map((it) => {
+          const dom = String(it.url_bruta || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').slice(0, 34);
+          return `<span class="inline-flex items-center gap-1 rounded-full bg-lilac-tint text-ink-primary px-gutter-sm py-0.5 text-label-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-lilac-accent pulse-dot" aria-hidden="true"></span>
+            <span>${esc(dom || `id ${it.id}`)}</span>
+          </span>`;
+        }).join('');
+      } else {
+        inflightEl.innerHTML = `<span class="text-ink-muted">${esc(job.message || 'Preparando próximas URLs…')}</span>`;
+      }
+    }
+  }
+
+  function renderCurrentView(opts = {}) {
+    renderLiveBanner();
     renderRightPanel();
     renderEntradaState();
     renderConfigView();
     if (state.view === 'analise') renderCardsView();
     if (state.view === 'tabela') renderTableView();
-    if (state.view === 'fila') renderFilaView();
+    if (state.view === 'fila') renderFilaView(opts);
+    if (state.view === 'ranking') renderRankingView();
   }
 
   // -------------------------------------------------------------------------
@@ -389,10 +461,15 @@
   // -------------------------------------------------------------------------
   function renderCardsView() {
     const s = state.summary;
+    const job = state.job || {};
     const titleEl = document.getElementById('cards-title');
     const subEl = document.getElementById('cards-subtitle');
     if (titleEl) {
-      titleEl.textContent = `Raio-X de ${s.total} ${s.total === 1 ? 'loja' : 'lojas'}`;
+      if (job.active && job.total > 0) {
+        titleEl.textContent = `Raio-X de ${s.total} de ${job.total} lojas`;
+      } else {
+        titleEl.textContent = `Raio-X de ${s.total} ${s.total === 1 ? 'loja' : 'lojas'}`;
+      }
     }
     if (subEl) {
       subEl.innerHTML = `<strong class="font-semibold text-ink-primary tabular-nums">${s.prontas} prontas</strong> para prospecção, `
@@ -406,29 +483,62 @@
     if (!grid) return;
 
     const filtrados = getFilteredResults();
-    if (filtrados.length === 0) {
+    const inflight = (job.active && state.filterSquad === 'all' && !state.searchQuery.trim())
+      ? (job.in_flight || [])
+      : [];
+
+    if (filtrados.length === 0 && inflight.length === 0) {
       grid.innerHTML = `
         <div class="md:col-span-2 rounded-lg bg-surface p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-          <p class="font-headline text-headline-sm text-ink-primary">Nenhuma loja encontrada neste filtro</p>
-          <p class="text-body-sm text-ink-muted">Limpe a busca ou troque o filtro de squad para ver todas as lojas do lote.</p>
+          <p class="font-headline text-headline-sm text-ink-primary">${job.active ? 'Iniciando análise das primeiras lojas…' : 'Nenhuma loja encontrada neste filtro'}</p>
+          <p class="text-body-sm text-ink-muted">${job.active ? 'Os cards aparecerão aqui automaticamente à medida que cada URL for concluída.' : 'Limpe a busca ou troque o filtro de squad para ver todas as lojas do lote.'}</p>
         </div>
       `;
       return;
     }
 
-    grid.innerHTML = filtrados.map((r) => {
+    const inflightCardsHtml = inflight.map((it) => {
+      const dom = String(it.url_bruta || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').slice(0, 42);
+      return `
+        <article class="rounded-lg bg-surface border border-dashed border-lilac-accent p-gutter-lg flex flex-col justify-between gap-gutter-lg">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="w-8 h-8 rounded-full bg-lilac-tint text-ink-primary inline-flex items-center justify-center shrink-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-lilac-accent pulse-dot" aria-hidden="true"></span>
+              </span>
+              <span class="text-label-lg text-ink-secondary truncate">Analisando agora…</span>
+            </div>
+            <span class="inline-flex items-center rounded-full bg-lilac-tint text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums shrink-0">
+              id ${esc(it.id)}
+            </span>
+          </header>
+          <div class="min-w-0">
+            <h2 class="font-headline text-headline-md text-ink-primary mb-gutter-xs truncate" title="${esc(dom)}">${esc(dom || 'Coletando…')}</h2>
+            <p class="text-body-sm text-ink-muted">Coletando site, fontes externas e extraindo sinais com IA…</p>
+          </div>
+          <footer>
+            <div class="w-full h-1.5 rounded-full bg-surface-muted overflow-hidden">
+              <div class="h-full w-2/3 bg-lilac-accent/70 rounded-full pulse-dot"></div>
+            </div>
+          </footer>
+        </article>
+      `;
+    }).join('');
+
+    const doneCardsHtml = filtrados.map((r) => {
       const sm = getSquadMeta(r);
       const ok = r.status === 'ok';
       const url = clickableUrl(r);
       const dom = displayDomain(r);
       const loja = displayStoreName(r);
       const key = itemKey(r);
+      const arriveCls = state.recentKeys.has(key) ? 'card-arrive' : '';
 
       if (!ok) {
         const motivo = r.motivo_erro || 'Não foi possível coletar a página.';
         const canManual = r.status === 'bloqueado' || r.status === 'fora_do_ar';
         return `
-          <article class="rounded-lg ${sm.bg} ${sm.text} p-gutter-lg flex flex-col justify-between gap-gutter-lg">
+          <article class="rounded-lg ${sm.bg} ${sm.text} ${arriveCls} p-gutter-lg flex flex-col justify-between gap-gutter-lg">
             <header class="flex items-center justify-between gap-gutter-sm">
               <div class="flex items-center gap-gutter-sm min-w-0">
                 <span class="w-8 h-8 rounded-full bg-surface text-ink-muted inline-flex items-center justify-center font-label text-label-md shrink-0">–</span>
@@ -460,7 +570,7 @@
       const squadLabel = squadBucket(r);
 
       return `
-        <article class="rounded-lg ${sm.bg} ${sm.text} p-gutter-lg flex flex-col justify-between gap-gutter-lg">
+        <article class="rounded-lg ${sm.bg} ${sm.text} ${arriveCls} p-gutter-lg flex flex-col justify-between gap-gutter-lg">
           <header class="flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm min-w-0">
               <span class="w-8 h-8 rounded-full bg-surface text-ink-primary inline-flex items-center justify-center font-label text-label-md shrink-0">${esc(sm.letter)}</span>
@@ -492,6 +602,9 @@
         </article>
       `;
     }).join('');
+
+    grid.innerHTML = doneCardsHtml + inflightCardsHtml;
+    state.recentKeys.clear();
 
     grid.querySelectorAll('[data-open-store]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -613,12 +726,14 @@
 
     if (job.active) {
       const pct = job.total > 0 ? Math.round((job.processed / job.total) * 100) : 0;
-      pLabel.innerHTML = `<span class="w-2 h-2 rounded-full bg-lilac-accent pulse-dot shrink-0" aria-hidden="true"></span><span>Analisando lote…</span>`;
+      const flCount = (job.in_flight || []).length;
+      pLabel.innerHTML = `<span class="w-2 h-2 rounded-full bg-lilac-accent pulse-dot shrink-0" aria-hidden="true"></span><span>Analisando (${flCount || 1} em paralelo)…</span>`;
       pCount.textContent = `${job.processed} de ${job.total}`;
       pFill.style.width = `${Math.max(4, pct)}%`;
       pWrap.setAttribute('aria-valuenow', String(pct));
       pCurRow.classList.remove('hidden');
-      pCurUrl.textContent = job.current_url ? `Atual: ${job.current_url}` : job.message;
+      const etaTxt = job.eta_s != null && job.processed > 0 ? ` · ~${formatSeconds(job.eta_s)}` : '';
+      pCurUrl.textContent = (job.current_url ? `${job.current_url}` : job.message) + etaTxt;
     } else {
       const doneTotal = state.results.length;
       pLabel.textContent = job.status === 'cancelled'
@@ -789,7 +904,7 @@
   // -------------------------------------------------------------------------
   // Renderização: VIEW 4 — FILA DE PROSPECÇÃO + DETALHE CONECTADO
   // -------------------------------------------------------------------------
-  function renderFilaView() {
+  function renderFilaView(opts = {}) {
     renderSquadFilterPills('fila-squad-filters', true);
 
     const listEl = document.getElementById('fila-list');
@@ -798,21 +913,23 @@
 
     const filtrados = getFilteredResults();
     if (filtrados.length === 0) {
-      listEl.innerHTML = `<li class="rounded-lg bg-surface p-gutter-md text-body-sm text-ink-muted">Nenhuma loja na fila.</li>`;
+      listEl.innerHTML = `<li class="rounded-lg bg-surface p-gutter-md text-body-sm text-ink-muted">${state.job.active ? 'Aguardando primeiras lojas concluídas…' : 'Nenhuma loja na fila.'}</li>`;
       detailEl.className = 'rounded-lg bg-surface text-ink-primary p-gutter-xl flex flex-col gap-gutter-md';
       detailEl.innerHTML = `
-        <h2 class="font-headline text-headline-md text-ink-primary">Nenhuma loja selecionada</h2>
-        <p class="text-body-md text-ink-secondary">Envie um CSV ou analise uma URL para ver o Raio-X completo aqui.</p>
+        <h2 class="font-headline text-headline-md text-ink-primary">${state.job.active ? 'Processando lote ao vivo…' : 'Nenhuma loja selecionada'}</h2>
+        <p class="text-body-md text-ink-secondary">${state.job.active ? 'Assim que a primeira loja finalizar, ela aparecerá aqui automaticamente.' : 'Envie um CSV ou analise uma URL para ver o Raio-X completo aqui.'}</p>
       `;
       return;
     }
 
+    const prevKey = state.selectedKey;
     let selected = filtrados.find((r) => itemKey(r) === state.selectedKey);
     if (!selected) {
       selected = filtrados[0];
       state.selectedKey = itemKey(selected);
     }
 
+    const prevScroll = listEl.scrollTop;
     listEl.innerHTML = filtrados.map((r) => {
       const k = itemKey(r);
       const isSel = k === state.selectedKey;
@@ -855,6 +972,7 @@
         </li>
       `;
     }).join('');
+    listEl.scrollTop = prevScroll;
 
     listEl.querySelectorAll('[data-select-fila]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -863,7 +981,12 @@
       });
     });
 
-    renderFilaDetail(selected, detailEl);
+    // Durante streaming SSE, não re-renderizar o painel de detalhe se o usuário já está lendo a mesma loja
+    const keepDetail = opts.preserveDetail && prevKey === state.selectedKey && detailEl.dataset.renderedKey === state.selectedKey;
+    if (!keepDetail) {
+      renderFilaDetail(selected, detailEl);
+      detailEl.dataset.renderedKey = state.selectedKey;
+    }
   }
 
   function renderFilaDetail(r, container) {
@@ -966,13 +1089,128 @@
     ` : '';
     const evidenciaHtml = evidencias.length > 0 ? `${evTop}${evRest}` : `<span class="text-ink-secondary">Nenhuma evidência extraída.</span>`;
 
-    // Reputação (quando disponível)
-    const hasRep = r.reputacao && r.reputacao !== 'desconhecido';
-    const repHtml = hasRep
-      ? (typeof r.reputacao === 'object'
-          ? Object.entries(r.reputacao).map(([k, v]) => `<span class="inline-block mr-3"><strong class="font-medium">${esc(k)}:</strong> ${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</span>`).join('')
-          : esc(r.reputacao))
-      : '';
+    // Reputação e opinião do cliente (Reclame Aqui + Consumidor.gov.br + Avaliações do site + Procon-SP)
+    const rep = (r.reputacao && typeof r.reputacao === 'object') ? r.reputacao : null;
+    const ra = rep?.reclame_aqui || {};
+    const cg = rep?.consumidor_gov || {};
+    const opSite = rep?.opiniao_site || {};
+    const mop = rep?.metricas_opiniao_cliente || {};
+    const procon = rep?.procon_sp || {};
+
+    const raUrl = safeHttpUrl(ra.url);
+    const cgUrl = safeHttpUrl(cg.url);
+    const sentMap = {
+      excelente: { cls: 'bg-risk-low', label: 'Excelente' },
+      bom: { cls: 'bg-risk-low', label: 'Boa' },
+      regular: { cls: 'bg-risk-review', label: 'Regular' },
+      ruim: { cls: 'bg-risk-blocked', label: 'Ruim' },
+      critico: { cls: 'bg-risk-blocked', label: 'Crítica' },
+      desconhecido: { cls: 'bg-risk-unknown', label: 'Sem índice' },
+    };
+    const sentMeta = sentMap[mop.sentimento_classificacao] || sentMap.desconhecido;
+    const taxaResText = mop.taxa_reclamacoes_resolvidas_pct !== null && mop.taxa_reclamacoes_resolvidas_pct !== undefined
+      ? `${mop.taxa_reclamacoes_resolvidas_pct}%`
+      : '—';
+    const satText = mop.satisfacao_cliente_0_100 !== null && mop.satisfacao_cliente_0_100 !== undefined
+      ? `${mop.satisfacao_cliente_0_100}/100`
+      : '—';
+    const respText = mop.taxa_resposta_pct !== null && mop.taxa_resposta_pct !== undefined
+      ? `${mop.taxa_resposta_pct}%`
+      : '—';
+
+    const repParts = [];
+    if (rep) {
+      repParts.push(`
+        <div class="flex flex-wrap items-center gap-gutter-sm mb-gutter-sm">
+          <span class="inline-flex items-center gap-gutter-xs rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums">
+            <span class="w-2 h-2 rounded-full ${sentMeta.cls}" aria-hidden="true"></span>
+            <span>Opinião: <strong>${esc(sentMeta.label)}</strong>${satText !== '—' ? ` (${esc(satText)})` : ''}</span>
+          </span>
+          <span class="inline-flex items-center gap-1 rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums">
+            <span>Resolvidas: <strong>${esc(taxaResText)}</strong></span>
+            ${mop.fonte_taxa_resolvidas && mop.fonte_taxa_resolvidas !== 'indisponível' ? `<span class="text-ink-muted">· ${esc(mop.fonte_taxa_resolvidas)}</span>` : ''}
+          </span>
+          ${respText !== '—' ? `<span class="inline-flex items-center rounded-full bg-surface/80 text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">Respondidas: ${esc(respText)}</span>` : ''}
+          ${mop.prazo_medio_resposta_dias != null ? `<span class="inline-flex items-center rounded-full bg-surface/80 text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">Prazo: ${esc(mop.prazo_medio_resposta_dias)}d</span>` : ''}
+        </div>
+      `);
+
+      // Linha Reclame Aqui
+      if (ra.status_coleta === 'ok' || ra.status_coleta === 'manual') {
+        const raBits = [
+          ra.classificacao && ra.classificacao !== 'desconhecido' ? `<strong>${esc(ra.classificacao)}</strong>` : '',
+          ra.nota_geral != null ? `Nota ${esc(ra.nota_geral)}/10` : '',
+          ra.taxa_resolvidas_pct != null ? `Resolvidas ${esc(ra.taxa_resolvidas_pct)}%` : '',
+          ra.taxa_respondidas_pct != null ? `Respondidas ${esc(ra.taxa_respondidas_pct)}%` : '',
+          ra.voltaria_negocio_pct != null ? `Voltariam a comprar ${esc(ra.voltaria_negocio_pct)}%` : '',
+          ra.total_reclamacoes != null ? `${esc(ra.total_reclamacoes)} reclamações` : '',
+        ].filter(Boolean).join(' · ');
+        repParts.push(`<p class="text-body-sm"><strong>Reclame Aqui${ra.status_coleta === 'manual' ? ' (manual)' : ''}:</strong> ${raBits}${raUrl ? ` · <a href="${esc(raUrl)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">abrir perfil ↗</a>` : ''}</p>`);
+      } else if (raUrl) {
+        repParts.push(`<p class="text-body-sm"><strong>Reclame Aqui:</strong> ${esc(ra.motivo || 'coleta automática indisponível (HTTP 403)')}${ra.selo_no_site ? ' · selo/link oficial detectado no site' : ''} · <a href="${esc(raUrl)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">conferir no Reclame Aqui ↗</a></p>`);
+      }
+
+      // Linha Consumidor.gov.br
+      if (cg.encontrado) {
+        repParts.push(`<p class="text-body-sm"><strong>Consumidor.gov.br (${esc(cg.empresa || '')}, ${esc(cg.periodo || '6 meses')}):</strong> ${esc(cg.total_reclamacoes)} reclamações · solução <strong>${esc(cg.taxa_resolvidas_pct)}%</strong> · satisfação <strong>${esc(cg.satisfacao_1_5)}/5</strong> · respondidas ${esc(cg.taxa_respondidas_pct)}% · prazo ${esc(cg.prazo_medio_dias)} dias${cgUrl ? ` · <a href="${esc(cgUrl)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">fonte oficial ↗</a>` : ''}</p>`);
+      }
+
+      // Linha Avaliações no próprio site
+      if (opSite.nota_media != null || (opSite.plataformas_avaliacao && opSite.plataformas_avaliacao.length)) {
+        const siteBits = [];
+        if (opSite.nota_media != null) {
+          siteBits.push(`Nota ${esc(opSite.nota_media)}/${esc(opSite.escala_max || 5)}${opSite.total_avaliacoes ? ` (${esc(opSite.total_avaliacoes)} avaliações)` : ''}`);
+        }
+        if (opSite.plataformas_avaliacao?.length) {
+          siteBits.push(`Plataformas: ${esc(opSite.plataformas_avaliacao.join(', '))}`);
+        }
+        repParts.push(`<p class="text-body-sm"><strong>Avaliações no site:</strong> ${siteBits.join(' · ')}</p>`);
+      }
+
+      if (procon.encontrado) {
+        repParts.push(`<p class="text-body-sm text-risk-blocked font-medium">Procon-SP 'Evite esses Sites': ${esc(procon.empresa || procon.site || 'consta na lista')} (inclusão ${esc(procon.inclusao || '—')})</p>`);
+      }
+
+      // Formulário discreto para conferência manual do Reclame Aqui
+      repParts.push(`
+        <details class="mt-gutter-sm">
+          <summary class="cursor-pointer text-label-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary">
+            Registrar métricas do Reclame Aqui (conferência manual)
+          </summary>
+          <form id="ra-manual-form" class="mt-gutter-sm rounded-DEFAULT bg-surface/90 p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
+              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                <span>Resolvidas (%)</span>
+                <input id="ra-in-resolvidas" type="number" step="0.1" min="0" max="100" value="${esc(ra.taxa_resolvidas_pct ?? '')}" placeholder="ex: 88.5" class="rounded-sm bg-cream-ground border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
+              </label>
+              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                <span>Nota geral (0-10)</span>
+                <input id="ra-in-nota" type="number" step="0.1" min="0" max="10" value="${esc(ra.nota_geral ?? '')}" placeholder="ex: 8.4" class="rounded-sm bg-cream-ground border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
+              </label>
+              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                <span>Respondidas (%)</span>
+                <input id="ra-in-respondidas" type="number" step="0.1" min="0" max="100" value="${esc(ra.taxa_respondidas_pct ?? '')}" placeholder="ex: 99.0" class="rounded-sm bg-cream-ground border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
+              </label>
+              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                <span>Voltariam (%)</span>
+                <input id="ra-in-voltaria" type="number" step="0.1" min="0" max="100" value="${esc(ra.voltaria_negocio_pct ?? '')}" placeholder="ex: 75.0" class="rounded-sm bg-cream-ground border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <select id="ra-in-classificacao" aria-label="Classificação Reclame Aqui" class="rounded-full bg-cream-ground border border-border-subtle px-gutter-md py-1 text-body-sm text-ink-primary">
+                <option value="">Classificação RA…</option>
+                ${['RA1000', 'ÓTIMO', 'BOM', 'REGULAR', 'RUIM', 'NÃO RECOMENDADA'].map((opt) => `<option value="${opt}" ${ra.classificacao === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+              </select>
+              <button type="submit" id="ra-manual-submit" class="rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-ink-secondary">
+                Salvar e recalcular risco
+              </button>
+            </div>
+          </form>
+        </details>
+      `);
+    }
+    const hasRep = repParts.length > 0;
+    const repHtml = repParts.join('');
 
     // Limitações
     const lims = r.limitacoes || [];
@@ -1135,8 +1373,8 @@
         </dd>
 
         ${hasRep ? `
-          <dt class="text-ink-secondary">Reputação</dt>
-          <dd class="text-ink-primary break-words">${repHtml}</dd>
+          <dt class="text-ink-secondary">Reputação e opinião</dt>
+          <dd class="text-ink-primary flex flex-col gap-gutter-xs break-words">${repHtml}</dd>
         ` : ''}
 
         <dt class="text-ink-secondary">Limitações</dt>
@@ -1161,6 +1399,44 @@
     const jsonBtn = document.getElementById('open-json-modal-btn');
     if (jsonBtn) {
       jsonBtn.addEventListener('click', () => openJsonDialog(r));
+    }
+
+    // Bind formulário manual do Reclame Aqui
+    const raForm = document.getElementById('ra-manual-form');
+    if (raForm) {
+      raForm.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const btn = document.getElementById('ra-manual-submit');
+        btn.disabled = true;
+        btn.textContent = 'Recalculando…';
+        try {
+          const resp = await fetch('/api/reclame-aqui/manual', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: r.id,
+              url_original: r.url_original,
+              url: ra.url || '',
+              taxa_resolvidas_pct: document.getElementById('ra-in-resolvidas').value,
+              nota_geral: document.getElementById('ra-in-nota').value,
+              taxa_respondidas_pct: document.getElementById('ra-in-respondidas').value,
+              voltaria_negocio_pct: document.getElementById('ra-in-voltaria').value,
+              classificacao: document.getElementById('ra-in-classificacao').value,
+            }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || 'Erro ao salvar Reclame Aqui.');
+          state.results = data.results;
+          state.summary = data.summary;
+          state.selectedKey = itemKey(data.item);
+          showToast(`Reclame Aqui salvo e risco recalculado para ${displayStoreName(data.item)}.`, 'ok');
+          renderCurrentView();
+        } catch (err) {
+          showToast(err.message || 'Erro ao salvar métricas.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Salvar e recalcular risco';
+        }
+      });
     }
 
     // Bind coleta manual assistida
@@ -1219,6 +1495,183 @@
     title.textContent = `JSON completo — ${displayStoreName(record)} (id ${record.id})`;
     code.textContent = JSON.stringify(record, null, 2);
     dlg.showModal();
+  }
+
+  // -------------------------------------------------------------------------
+  // Renderização: VIEW 4B — RANKING DE COMPATIBILIDADE POR PRODUTO
+  // -------------------------------------------------------------------------
+  async function loadRanking() {
+    try {
+      const resp = await fetch('/api/ranking');
+      if (!resp.ok) return;
+      state.ranking = await resp.json();
+      const prods = state.ranking.produtos || [];
+      if (!state.selectedProductId || !prods.some((p) => p.id === state.selectedProductId)) {
+        const defaultProd = prods.find((p) => p.id === 'recuperacao_pix') || prods[0];
+        state.selectedProductId = defaultProd ? defaultProd.id : null;
+      }
+      if (state.view === 'ranking') renderRankingView();
+    } catch (_) {}
+  }
+
+  function renderRankingView() {
+    const data = state.ranking;
+    const listBox = document.getElementById('ranking-products-listbox');
+    const storeList = document.getElementById('ranking-store-list');
+    if (!listBox || !storeList) return;
+
+    if (!data || !data.produtos || data.produtos.length === 0) {
+      document.getElementById('ranking-product-title').textContent = 'Sem dados de ranking';
+      document.getElementById('ranking-product-desc').textContent = 'Analise um lote de lojas para gerar o ranking de compatibilidade por produto Appmax.';
+      document.getElementById('ranking-product-signals').innerHTML = '';
+      document.getElementById('ranking-product-count').textContent = '0';
+      document.getElementById('ranking-product-limitation').textContent = '';
+      storeList.innerHTML = `<li class="py-gutter-lg text-center text-body-sm text-ink-muted">Nenhuma loja elegível analisada ainda.</li>`;
+      listBox.innerHTML = '';
+      return;
+    }
+
+    const q = state.searchQuery.trim().toLowerCase();
+    const prods = data.produtos;
+
+    // Se a busca coincidir exatamente com um produto e o produto atual não tiver lojas casando, permitir clicar facilmente
+    let selected = prods.find((p) => p.id === state.selectedProductId) || prods[0];
+    state.selectedProductId = selected.id;
+
+    // Painel direito: Lista de produtos
+    listBox.innerHTML = prods.map((p) => {
+      const active = p.id === selected.id;
+      const matchesQ = q && (p.nome.toLowerCase().includes(q) || p.nome_curto.toLowerCase().includes(q));
+      const rowCls = active
+        ? 'bg-lilac-tint'
+        : (matchesQ ? 'bg-lilac-tint/45 hover:bg-lilac-tint/70' : 'hover:bg-lilac-tint/60');
+      const trackCls = active ? 'bg-surface' : 'bg-surface-muted';
+      const labelCls = active ? 'font-semibold text-ink-primary' : 'text-ink-primary';
+      const barW = p.total_leads > 0 ? Math.max(6, p.bar_pct) : 0;
+
+      return `
+        <li role="option" aria-selected="${active ? 'true' : 'false'}">
+          <button type="button" data-select-product="${esc(p.id)}"
+            class="product-row w-full rounded-DEFAULT px-gutter-sm py-gutter-xs grid grid-cols-[1fr_56px_28px] items-center gap-gutter-sm text-left transition-colors duration-state-change ${rowCls}">
+            <span class="text-body-sm ${labelCls} truncate" title="${esc(p.nome)}">${esc(p.nome_curto)}</span>
+            <span class="h-1.5 w-full rounded-full ${trackCls} overflow-hidden">
+              <span class="block h-full bg-lilac-accent rounded-full" style="width: ${barW}%"></span>
+            </span>
+            <span class="text-label-sm ${labelCls} text-right tabular-nums">${p.total_leads}</span>
+          </button>
+        </li>
+      `;
+    }).join('');
+
+    listBox.querySelectorAll('[data-select-product]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedProductId = btn.getAttribute('data-select-product');
+        renderRankingView();
+      });
+    });
+
+    const exclEl = document.getElementById('ranking-excluded-note');
+    if (exclEl && data.excluidos?.length) {
+      exclEl.textContent = data.excluidos.map((e) => e.motivo).join(' ');
+    }
+
+    // Card lavanda do produto selecionado
+    document.getElementById('ranking-product-title').textContent = selected.nome;
+    document.getElementById('ranking-product-desc').textContent = selected.descricao || '';
+    document.getElementById('ranking-product-count').textContent = String(selected.total_leads);
+    document.getElementById('ranking-product-limitation').textContent =
+      `Limitação: ${selected.limitacao || 'Sem confirmação de volume real.'} O fit indica potencial, não resultado garantido.`;
+
+    const sigsEl = document.getElementById('ranking-product-signals');
+    sigsEl.innerHTML = (selected.sinais_regra || []).map((s) => `
+      <span class="inline-flex items-center rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm">
+        ${esc(s.rotulo)} · ${s.pontos} ${s.pontos === 1 ? 'pt' : 'pts'}
+      </span>
+    `).join('');
+
+    // Filtrar lojas pela busca (se não estiver buscando pelo nome do próprio produto)
+    const queryMatchesProduct = q && (selected.nome.toLowerCase().includes(q) || selected.nome_curto.toLowerCase().includes(q));
+    const leads = (selected.leads || []).filter((ld) => {
+      if (!q || queryMatchesProduct) return true;
+      const hay = [
+        ld.nome_loja,
+        ld.dominio,
+        ld.url_original,
+        ld.squad,
+        ...(ld.sinais || []).map((s) => `${s.rotulo} ${s.chip} ${s.trecho}`),
+      ].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (leads.length === 0) {
+      storeList.innerHTML = `
+        <li class="py-gutter-xl text-center text-body-sm text-ink-muted">
+          ${q ? 'Nenhuma loja encontrada para essa busca neste produto.' : 'Nenhuma loja atingiu a pontuação mínima de fit para este produto.'}
+        </li>
+      `;
+      return;
+    }
+
+    storeList.innerHTML = leads.map((ld) => {
+      const rankNum = String(ld.posicao_produto).padStart(2, '0');
+      const rankCls = ld.posicao_produto <= 3 ? 'text-ink-primary' : 'text-ink-muted';
+      const sm = getSquadMeta({ status: 'ok', squad: ld.squad });
+      const rm = riskMeta({ status: 'ok', risco: ld.risco, nivel_risco: ld.nivel_risco });
+      const url = safeHttpUrl(ld.url_normalizada || ld.url_original);
+      const dom = displayDomain(ld);
+      const key = itemKey(ld);
+      const sqLabel = squadBucket({ status: 'ok', squad: ld.squad });
+      const chipsHtml = (ld.sinais || []).map((s) => `
+        <span class="rounded-full bg-surface-muted text-on-surface-muted px-gutter-sm py-gutter-xs font-label text-label-sm" title="${esc(s.trecho || s.rotulo)}">
+          ${esc(s.chip || s.rotulo)}
+        </span>
+      `).join('');
+
+      return `
+        <li class="py-gutter-md first:pt-0 last:pb-0 grid grid-cols-1 sm:grid-cols-[44px_1fr_auto_130px] items-center gap-gutter-md">
+          <span class="font-headline text-headline-md ${rankCls} tabular-nums">${esc(rankNum)}</span>
+
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <div class="flex flex-wrap items-baseline gap-gutter-sm">
+              <button type="button" data-open-store="${esc(key)}" class="font-title text-title-md text-ink-primary hover:underline underline-offset-4 text-left">
+                ${esc(ld.nome_loja || dom)}
+              </button>
+              ${url
+                ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="text-body-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary">${esc(dom)} ↗</a>`
+                : `<span class="text-body-sm text-ink-secondary">${esc(dom)}</span>`}
+            </div>
+            <div class="flex flex-wrap items-center gap-gutter-xs">
+              ${chipsHtml}
+            </div>
+          </div>
+
+          <div class="flex flex-col items-start gap-gutter-xs">
+            <span class="inline-flex items-center rounded-full ${sm.bg} ${sm.text} px-gutter-md py-gutter-xs font-label text-label-sm whitespace-nowrap">
+              ${esc(sqLabel)}
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs text-body-sm text-ink-secondary whitespace-nowrap">
+              <span class="w-2 h-2 rounded-full ${rm.dot}" aria-hidden="true"></span>
+              <span>Risco ${esc(rm.shortLabel)}</span>
+            </span>
+          </div>
+
+          <div class="flex flex-col items-end gap-gutter-xs">
+            <span class="font-label text-label-md text-ink-primary tabular-nums">${ld.pontos} de ${ld.max_pontos}</span>
+            <div class="w-full h-1 rounded-full bg-surface-muted overflow-hidden">
+              <div class="h-full bg-primary rounded-full" style="width: ${Math.min(100, ld.fit_pct)}%"></div>
+            </div>
+            <span class="text-label-sm text-ink-muted">pontos de fit</span>
+          </div>
+        </li>
+      `;
+    }).join('');
+
+    storeList.querySelectorAll('[data-open-store]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedKey = btn.getAttribute('data-open-store');
+        setView('fila');
+      });
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -1482,15 +1935,19 @@
     es.addEventListener('progress', (ev) => {
       const d = JSON.parse(ev.data);
       if (d.job) state.job = d.job;
+      renderLiveBanner();
       renderRightPanel();
+      if (state.view === 'analise') renderCardsView();
     });
 
     es.addEventListener('item', (ev) => {
       const d = JSON.parse(ev.data);
+      if (d.item) state.recentKeys.add(itemKey(d.item));
       if (d.results) state.results = d.results;
       if (d.summary) state.summary = d.summary;
       if (d.job) state.job = d.job;
-      renderCurrentView();
+      renderCurrentView({ preserveDetail: true });
+      if (state.view === 'ranking') loadRanking();
     });
 
     const handleFinish = (ev, tone) => {
@@ -1502,6 +1959,7 @@
       state.eventSource = null;
       showToast(state.job.message || 'Análise concluída.', tone);
       renderCurrentView();
+      if (state.view === 'ranking') loadRanking();
     };
 
     es.addEventListener('done', (ev) => handleFinish(ev, 'ok'));
@@ -1704,7 +2162,22 @@
         showToast('Nenhuma análise salva para exportar ainda.', 'warn');
         return;
       }
+      if (state.view === 'ranking' && state.selectedProductId) {
+        window.location.href = `/api/ranking/export?produto=${encodeURIComponent(state.selectedProductId)}`;
+        return;
+      }
       triggerDownload('csv', false);
+    });
+
+    // Ranking CSV exports
+    document.getElementById('export-ranking-csv-btn')?.addEventListener('click', () => {
+      if (!state.selectedProductId) return;
+      const params = new URLSearchParams({ produto: state.selectedProductId });
+      if (state.searchQuery.trim()) params.set('q', state.searchQuery.trim());
+      window.location.href = `/api/ranking/export?${params.toString()}`;
+    });
+    document.getElementById('export-ranking-all-csv-btn')?.addEventListener('click', () => {
+      window.location.href = '/api/ranking/export';
     });
 
     // Toast close
@@ -1776,6 +2249,7 @@
 
     document.getElementById('run-queue-btn')?.addEventListener('click', () => startQueuedBatch('sidebar'));
     document.getElementById('cancel-job-btn')?.addEventListener('click', cancelCurrentJob);
+    document.getElementById('live-banner-cancel')?.addEventListener('click', cancelCurrentJob);
 
     // Table exports
     document.getElementById('export-csv-btn')?.addEventListener('click', () => triggerDownload('csv', true));
