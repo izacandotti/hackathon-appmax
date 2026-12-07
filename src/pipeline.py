@@ -13,6 +13,7 @@ Uso na linha de comando (demo de reserva):
 import concurrent.futures
 import html as html_lib
 import json
+import re
 import sys
 import traceback
 
@@ -120,6 +121,13 @@ def montar_sinais(det, ia, externos):
         s["sinais_suspeitos"] = {"valor": [], "evidencias": []}  # IA olhou e não achou nada
 
     s.update(externos)
+    # Se pesquisa pública (Wikipedia/DuckDuckGo) identificar que é marketplace e o site não sinalizou, propaga
+    ctx_web = (externos.get("contexto_web") or {}).get("valor") if isinstance(externos.get("contexto_web"), dict) else None
+    if isinstance(ctx_web, dict) and ctx_web.get("eh_marketplace") and "marketplace" not in s:
+        s["marketplace"] = {
+            "valor": True,
+            "evidencias": list((externos.get("contexto_web") or {}).get("evidencias") or []),
+        }
     return s
 
 
@@ -148,6 +156,7 @@ def analyze_url(url, id_linha=None, usar_ia=True, usar_externas=True):
         return r
 
 
+
 def analyze_manual_text(url, conteudo_manual, id_linha=None, usar_ia=True, usar_externas=True):
     """
     Analisa uma URL usando texto ou HTML copiado manualmente pelo usuário no navegador
@@ -162,6 +171,7 @@ def analyze_manual_text(url, conteudo_manual, id_linha=None, usar_ia=True, usar_
             r = resultado_erro(id_linha, url, STATUS_REDE_SOCIAL, info["motivo"])
             r["url_normalizada"] = info["url_normalizada"]
             return r
+
         bruto = (conteudo_manual or "").strip()
         if len(bruto) < 40:
             return resultado_erro(id_linha, url, STATUS_ERRO_ANALISE,
@@ -181,6 +191,7 @@ def analyze_manual_text(url, conteudo_manual, id_linha=None, usar_ia=True, usar_
         return r
 
 
+
 def _analisar(url, id_linha, usar_ia, usar_externas):
     # 1. Normalizar
     info = scraper.normalize_url(url)
@@ -190,6 +201,7 @@ def _analisar(url, id_linha, usar_ia, usar_externas):
         r = resultado_erro(id_linha, url, STATUS_REDE_SOCIAL, info["motivo"])
         r["url_normalizada"] = info["url_normalizada"]
         return r
+
 
     # 2. Coletar o site
     coleta = scraper.fetch(info)
@@ -204,11 +216,14 @@ def _analisar(url, id_linha, usar_ia, usar_externas):
             r["alertas"] = alertas_ext
             r["limitacoes"] = list(r["limitacoes"]) + lim_ext
             r["reputacao"] = scoring.resumo_reputacao_opiniao(externos)
+            if isinstance(externos.get("contexto_web"), dict):
+                r["contexto_web"] = externos["contexto_web"].get("valor") or {}
             evs = []
             for v in externos.values():
                 evs.extend(v.get("evidencias", []))
             r["evidencias"] = evs
         return r
+
 
     return _analisar_paginas(
         url, id_linha, info, coleta.get("url_final") or info["url_normalizada"],
@@ -404,6 +419,7 @@ def _analisar_paginas(url, id_linha, info, url_final, paginas, limitacoes, usar_
     return r
 
 
+
 def V_txt(s, nome):
     """Valor de um sinal como texto, ou 'desconhecido'."""
     v = scoring.V(s, nome)
@@ -521,6 +537,274 @@ def aplicar_reclame_aqui_manual(registro, dados_ra):
                 r["alertas"] = alertas
     return r
 
+
+
+def aplicar_edicao_manual(registro, edicao):
+    """
+    Permite ao analista editar as informações extraídas de um card já gerado
+    (inclusive logo após colar o conteúdo copiado do site na revisão manual)
+    e adicionar mais informações ou texto extra do site, recalculando potencial,
+    risco, política, squad, fit de portfólio, suporte e alertas.
+    """
+    r = dict(registro)
+    url_ref = r.get("url_normalizada") or r.get("url_original") or ""
+    dominio = r.get("dominio") or ""
+    agora_iso = scraper.agora()
+
+    def _ev_manual(trecho):
+        return {
+            "fonte": "Revisão manual (analista)",
+            "url": url_ref,
+            "trecho": str(trecho)[:200],
+            "data": agora_iso,
+        }
+
+    # Reconstrói sinais `s` a partir do `sinais_resumo` já salvo no registro
+    resumo_prev = dict(r.get("sinais_resumo") or {})
+    s = {}
+    for k, v in resumo_prev.items():
+        if v is None or v == "" or v == "desconhecido":
+            continue
+        s[k] = {"valor": v, "evidencias": [_ev_manual(f"{k}: {str(v)[:140]}")]}
+    s.setdefault("_tamanho_texto", {"valor": 3000, "evidencias": []})
+    s.setdefault("https", {"valor": str(url_ref).startswith("https://"), "evidencias": [_ev_manual(f"URL final: {url_ref}")]})
+
+    # Re-hidrata sinais de reputação existentes
+    rep_prev = r.get("reputacao") if isinstance(r.get("reputacao"), dict) else {}
+    if rep_prev.get("reclame_aqui"):
+        s["reclame_aqui"] = {"valor": rep_prev["reclame_aqui"], "evidencias": []}
+    if rep_prev.get("consumidor_gov"):
+        cg_v = rep_prev["consumidor_gov"]
+        ev_cg = [{"fonte": "Consumidor.gov.br", "url": cg_v.get("url", ""), "trecho": f"{cg_v.get('taxa_resolvidas_pct')}% resolvidas", "data": agora_iso}] if cg_v.get("encontrado") else []
+        s["consumidor_gov"] = {"valor": cg_v, "evidencias": ev_cg}
+    if rep_prev.get("procon_sp"):
+        s["procon"] = {"valor": rep_prev["procon_sp"], "evidencias": []}
+    if rep_prev.get("opiniao_site"):
+        s["opiniao_site"] = {"valor": rep_prev["opiniao_site"], "evidencias": []}
+
+    # Se o usuário colou texto adicional do site, extrai sinais determinísticos complementares
+    texto_extra = str(edicao.get("texto_extra_site") or "").strip()
+    paginas_extra = []
+    if len(texto_extra) >= 20:
+        parece_html = "<html" in texto_extra.lower() or "<div" in texto_extra.lower() or "<a " in texto_extra.lower()
+        html_ex = texto_extra if parece_html else f"<html><body><main>{html_lib.escape(texto_extra)}</main></body></html>"
+        det_ex = scraper.sinais_deterministicos(html_ex, url_ref)
+        for k, v in det_ex.items():
+            if not k.startswith("_") and k not in s:
+                s[k] = v
+        paginas_extra.append((url_ref, scraper.texto_visivel(html_ex)))
+
+    # Aplica edições explícitas do analista
+    nome_edit = str(edicao.get("nome_loja") or "").strip()
+    if nome_edit:
+        s["nome_loja"] = {"valor": nome_edit, "evidencias": [_ev_manual(f"Nome confirmado pelo analista: {nome_edit}")]}
+        r["nome_loja"] = nome_edit
+
+    seg_edit = str(edicao.get("segmento") or "").strip()
+    if seg_edit:
+        s["segmento"] = {"valor": seg_edit, "evidencias": [_ev_manual(f"Segmento informado pelo analista: {seg_edit}")]}
+    elif "segmento" in edicao and edicao.get("segmento") == "":
+        s.pop("segmento", None)
+
+    # Categorias de produtos (aceita lista ou texto separado por vírgula / ponto e vírgula / quebra de linha)
+    cats_edit: list[str] = []
+    if "categorias" in edicao:
+        raw_cats = edicao.get("categorias")
+        if isinstance(raw_cats, list):
+            brutas = [str(c).strip() for c in raw_cats]
+        else:
+            brutas = [c.strip() for c in re.split(r"[,;\n]+", str(raw_cats or ""))]
+        vistas: set[str] = set()
+        for c in brutas:
+            if not c or c.lower() == "desconhecido":
+                continue
+            chave_c = c.lower()
+            if chave_c not in vistas:
+                vistas.add(chave_c)
+                cats_edit.append(c)
+        if cats_edit:
+            s["categorias"] = {
+                "valor": cats_edit,
+                "evidencias": [_ev_manual(f"Categorias de produtos informadas pelo analista: {', '.join(cats_edit)}")],
+            }
+        else:
+            s.pop("categorias", None)
+    else:
+        prev_cats = scoring.V(s, "categorias")
+        if isinstance(prev_cats, list):
+            cats_edit = [str(c).strip() for c in prev_cats if str(c).strip() and str(c).strip().lower() != "desconhecido"]
+
+    pub_edit = str(edicao.get("publico_alvo") or "").strip()
+    if pub_edit:
+        s["publico_alvo"] = {"valor": pub_edit, "evidencias": [_ev_manual(f"Público-alvo informado pelo analista: {pub_edit}")]}
+    elif "publico_alvo" in edicao and edicao.get("publico_alvo") == "":
+        s.pop("publico_alvo", None)
+
+    plat_edit = str(edicao.get("plataforma") or "").strip()
+    if plat_edit:
+        s["plataforma"] = {"valor": plat_edit, "evidencias": [_ev_manual(f"Plataforma informada pelo analista: {plat_edit}")]}
+    elif "plataforma" in edicao and edicao.get("plataforma") == "":
+        s.pop("plataforma", None)
+
+    # CNPJ: se preenchido ou alterado, valida e consulta BrasilAPI para enriquecer porte/razão social
+    if "cnpj" in edicao:
+        cnpj_raw = re.sub(r"\D", "", str(edicao.get("cnpj") or ""))
+        if len(cnpj_raw) == 14 and scraper.validar_cnpj(cnpj_raw):
+            cnpj_antigo = re.sub(r"\D", "", str(resumo_prev.get("cnpj") or ""))
+            s["cnpj"] = {"valor": cnpj_raw, "evidencias": [_ev_manual(f"CNPJ informado pelo analista: {cnpj_raw}")]}
+            s.pop("cnpj_invalido", None)
+            if cnpj_raw != cnpj_antigo or "cnpj_dados" not in s:
+                res_cnpj, _ = scraper._consultar_cnpj(cnpj_raw, dominio, nome_edit or r.get("nome_loja", ""))
+                if res_cnpj:
+                    res_cnpj.pop("_fonte", None)
+                    s["cnpj_dados"] = res_cnpj
+        elif not cnpj_raw:
+            s.pop("cnpj", None)
+            s.pop("cnpj_dados", None)
+
+    # Faixa de preço
+    def _num_pos(v):
+        if v in (None, ""):
+            return None
+        try:
+            f = float(str(v).replace("R$", "").replace(".", "").replace(",", ".").strip()) if "," in str(v) else float(str(v).replace("R$", "").strip())
+            return round(f, 2) if f > 0 else None
+        except ValueError:
+            return None
+
+    p_min = _num_pos(edicao.get("preco_min"))
+    p_max = _num_pos(edicao.get("preco_max"))
+    if p_min is not None or p_max is not None:
+        lo = p_min if p_min is not None else p_max
+        hi = p_max if p_max is not None else p_min
+        if lo > hi:
+            lo, hi = hi, lo
+        med = round((lo + hi) / 2.0, 2)
+        s["precos"] = {
+            "valor": {"min": lo, "mediana": med, "max": hi, "qtd": 2},
+            "evidencias": [_ev_manual(f"Faixa de preço informada pelo analista: R$ {lo:.2f} a R$ {hi:.2f}")],
+        }
+
+    if edicao.get("parcelamento_max") not in (None, ""):
+        try:
+            parc = int(float(str(edicao["parcelamento_max"]).replace("x", "").strip()))
+            if 1 <= parc <= 24:
+                s["parcelamento_max"] = {"valor": parc, "evidencias": [_ev_manual(f"Parcelamento em até {parc}x (analista)")]}
+        except ValueError:
+            pass
+
+    if isinstance(edicao.get("meios_pagamento"), list):
+        meios_ok = [str(m).strip().lower() for m in edicao["meios_pagamento"] if str(m).strip().lower() in ("cartao", "pix", "boleto")]
+        if meios_ok:
+            s["meios_pagamento"] = {"valor": sorted(set(meios_ok)), "evidencias": [_ev_manual(f"Meios de pagamento (analista): {', '.join(meios_ok)}")]}
+            s["tem_carrinho"] = {"valor": True, "evidencias": [_ev_manual("Venda online confirmada na revisão manual")]}
+
+    # Flags booleanas (marketplace, lojas físicas, planos/assinatura)
+    for campo_ed, chave_s, rot_ev in (
+        ("marketplace", "marketplace", "Opera como marketplace"),
+        ("lojas_fisicas", "lojas_fisicas", "Possui lojas físicas / presença nacional"),
+        ("tem_planos_ou_clube", "planos_clube", "Oferece planos, clube ou assinatura"),
+    ):
+        if campo_ed in edicao and edicao[campo_ed] is not None:
+            val_b = bool(edicao[campo_ed])
+            if val_b:
+                s[chave_s] = {"valor": True, "evidencias": [_ev_manual(f"{rot_ev} (confirmado pelo analista)")]}
+            else:
+                s.pop(chave_s, None)
+
+    # Enquadramento na política de produtos (editável pelo analista)
+    cat_risco_ed = str(edicao.get("categoria_risco") or "").strip().lower()
+    desc_prod_ed = seg_edit or (", ".join(cats_edit[:4]) if cats_edit else r.get("segmento", ""))
+    if cat_risco_ed in ("permitido", "zona_cinzenta", "restrito", "proibido"):
+        s["categoria_risco"] = {
+            "valor": {
+                "valor": cat_risco_ed,
+                "id_politica": edicao.get("id_politica") or None,
+                "vende": "sim",
+                "item_isolado": None,
+            },
+            "evidencias": [_ev_manual(f"Enquadramento definido pelo analista: {cat_risco_ed} ({desc_prod_ed})")],
+        }
+    elif seg_edit or cats_edit:
+        # Se havia categoria_risco antiga como "desconhecido", limpa para reavaliar com os produtos informados
+        cat_prev = scoring.V(s, "categoria_risco")
+        if isinstance(cat_prev, dict) and str(cat_prev.get("valor") or "").strip().lower() in ("", "desconhecido"):
+            s.pop("categoria_risco", None)
+        # Checa também se o segmento/categorias informados contêm termos da política (ex.: patinete, réplica)
+        texto_prod_manual = " ".join(x for x in [seg_edit, *cats_edit] if x).strip()
+        if texto_prod_manual:
+            paginas_extra.append((url_ref, texto_prod_manual))
+
+    # Notas livres adicionais do analista
+    notas_ad = str(edicao.get("notas_adicionais") or "").strip()
+    r["notas_adicionais"] = notas_ad
+    r["editado_manualmente"] = True
+
+    # Recalcula política, fit, critérios, notas, cobertura, confiança, squad e suporte
+    politica = scoring.avaliar_politica(
+        s,
+        paginas_extra,
+        politica_cobertura=r.get("politica_cobertura") if isinstance(r.get("politica_cobertura"), dict) else None,
+    )
+    derivados = scoring.sinais_derivados(s)
+    fit = scoring.fit_portfolio(s, derivados)
+    niveis = scoring.nivel_por_criterio(s, fit, politica)
+    notas = scoring.notas_finais(niveis)
+    fontes = {"site", "Revisão manual"}
+    if "cnpj_dados" in s:
+        fontes.add("BrasilAPI CNPJ")
+    if (rep_prev.get("consumidor_gov") or {}).get("encontrado"):
+        fontes.add("Consumidor.gov.br")
+    cobertura, confianca, _ = scoring.cobertura_confianca(niveis, fontes, True)
+    squad, justificativa = scoring.rotear_squad(s, cobertura)
+
+    alertas = list(politica["alertas"])
+    for nome, c in niveis["risco"].items():
+        if c["nivel"] is not None and c["nivel"] >= 3 and nome != "politica_produtos":
+            ev = (c["evidencias"] or [{}])[0]
+            alertas.append({
+                "alerta": f"Risco em {nome} (nível {c['nivel']}/5): {c['motivo']}",
+                "fonte": ev.get("fonte", "regras"),
+                "url": ev.get("url", ""),
+                "trecho": ev.get("trecho", ""),
+            })
+
+    evs = list(r.get("evidencias") or [])
+    if cats_edit:
+        evs = [e for e in evs if not str(e.get("trecho", "")).startswith("Categorias de produtos informadas pelo analista:")]
+        evs.insert(0, _ev_manual(f"Categorias de produtos informadas pelo analista: {', '.join(cats_edit)}"))
+    if seg_edit:
+        evs = [e for e in evs if not str(e.get("trecho", "")).startswith("Segmento informado pelo analista:")]
+        evs.insert(0, _ev_manual(f"Segmento informado pelo analista: {seg_edit}"))
+    if notas_ad:
+        evs = [e for e in evs if not str(e.get("trecho", "")).startswith("Nota do analista:")]
+        evs.insert(0, _ev_manual(f"Nota do analista: {notas_ad}"))
+
+    seg_final = V_txt(s, "segmento")
+    if seg_final == DESCONHECIDO and cats_edit:
+        seg_final = ", ".join(cats_edit[:4])
+
+    r.update({
+        "status": STATUS_OK,
+        "segmento": seg_final,
+        "potencial": notas["potencial"],
+        "risco": notas["risco"],
+        "cobertura": cobertura,
+        "confianca": confianca,
+        "nivel_risco": politica["nivel_risco"],
+        "politica_achados": politica.get("politica_achados", ""),
+        "politica_evidencias": politica.get("politica_evidencias", ""),
+        "squad": squad,
+        "justificativa_squad": justificativa,
+        "produtos_ordenados": fit,
+        "pontos_suporte": scoring.pontos_suporte(s),
+        "alertas": alertas,
+        "reputacao": scoring.resumo_reputacao_opiniao(s),
+        "evidencias": evs,
+        "criterios": niveis,
+        "sinais_resumo": {k: v["valor"] for k, v in s.items() if not k.startswith("_")},
+    })
+    return r
 
 # ---------------------------------------------------------------------------
 # Linha de comando

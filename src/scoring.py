@@ -18,7 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlparse
 
-PASTA_CONFIG = Path(__file__).parent / "config"
+PASTA_CONFIG = Path(__file__).resolve().parent.parent / "config"
 
 
 @lru_cache(maxsize=None)
@@ -829,6 +829,32 @@ def avaliar_politica(s, paginas_texto, achados_catalogo=None, politica_cobertura
     if cob_pol.get("parcial"):
         motivo_sm = cob_pol.get("motivo_sitemap") or "sitemap não encontrado ou indisponível"
         obs.append(f"Catálogo verificado só parcialmente ({motivo_sm}).")
+
+    # 4c. Marketplace (catálogo de terceiros com maior probabilidade de produtos restritos/proibidos)
+    if V(s, "marketplace") and "marketplace_catalogo_terceiros" not in ids_ja_achados:
+        ev_mp = (E(s, "marketplace") or E(s, "contexto_web") or [{"fonte": "site", "url": "", "trecho": "operação de marketplace identificada"}])[0]
+        add_achado(
+            "revisao_humana", 3, "marketplace_catalogo_terceiros",
+            "Revisão humana: loja opera como marketplace (catálogo de terceiros com maior probabilidade de conter produtos restritos ou proibidos) — conferir manualmente.",
+            ev_mp,
+        )
+        ids_ja_achados.add("marketplace_catalogo_terceiros")
+
+    # 4d. Regra obrigatória: sempre encaminhar para revisão humana quando não conseguir identificar o tipo do produto
+    seg_val = str(V(s, "segmento") or "").strip()
+    if seg_val.lower() in ("", "desconhecido", "nao identificado", "não identificado"):
+        seg_val = ""
+    cats_val = [c for c in (V(s, "categorias") or []) if str(c or "").strip().lower() not in ("", "desconhecido")]
+    tem_tipo_produto = bool(seg_val or cats_val)
+    cat_desconhecida = cat_valor == "desconhecido"
+    if not achados and (not tem_tipo_produto or cat_desconhecida):
+        ev_ind = (E(s, "titulo") or E(s, "https") or [{"fonte": "site", "url": "", "trecho": "Tipo de produto não identificado na coleta"}])[0]
+        add_achado(
+            "revisao_humana", 3, "tipo_produto_desconhecido",
+            "Revisão humana: não foi possível identificar o tipo de produto vendido no site — conferir manualmente.",
+            ev_ind,
+        )
+        ids_ja_achados.add("tipo_produto_desconhecido")
 
     # 5. Regra final: se houver mais de um achado, vale o mais grave
     alertas = []

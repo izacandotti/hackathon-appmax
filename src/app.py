@@ -21,6 +21,7 @@ import concurrent.futures
 import json
 import os
 import queue
+import sys
 import threading
 import time
 import uuid
@@ -39,14 +40,18 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+_SRC_DIR = str(Path(__file__).resolve().parent)
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 import analyzer
 import apresentacao
 import scoring
 import scraper
 from contract import CAMPOS, STATUS_DUPLICADO, STATUS_OK, resultado_erro
-from pipeline import analyze_manual_text, analyze_url, aplicar_reclame_aqui_manual
+from pipeline import analyze_manual_text, analyze_url, aplicar_edicao_manual, aplicar_reclame_aqui_manual
 
-PASTA_BASE = Path(__file__).parent
+PASTA_BASE = Path(__file__).resolve().parent.parent
 PASTA_STATIC = PASTA_BASE / "static"
 PASTA_RESULTS = PASTA_BASE / "results"
 PASTA_DOCS = PASTA_BASE / "docs"
@@ -385,23 +390,23 @@ class StateManager:
             except Exception:
                 pass
 
-        api_key_ok = bool(
-            os.getenv("ANTHROPIC_API_KEY", "").strip()
-            if analyzer.LLM_PROVIDER == "anthropic"
-            else os.getenv("OPENAI_API_KEY", "").strip()
-        )
+        api_key_ok = analyzer.api_key_configurada()
+        sem_ia_forcado = analyzer.modo_sem_ia()
+        prov_atual = analyzer.provider_ativo()
+        mod_atual = analyzer.modelo_ativo()
         return {
             "results": res,
             "summary": _resumo_resultados(res),
             "default_csv": default_csv,
             "job": job,
             "config": {
-                "llm_provider": analyzer.LLM_PROVIDER,
-                "llm_model": analyzer.LLM_MODEL,
-                "llm_effort": analyzer.LLM_EFFORT,
+                "llm_provider": "desligada" if sem_ia_forcado else prov_atual,
+                "llm_model": "—" if sem_ia_forcado else mod_atual,
+                "llm_effort": "—" if (sem_ia_forcado or prov_atual != "anthropic") else analyzer.LLM_EFFORT,
                 "api_key_configured": api_key_ok,
+                "modo_sem_ia": sem_ia_forcado,
                 "prompt_version": analyzer.VERSAO_PROMPT,
-                "usar_ia_default": True,
+                "usar_ia_default": api_key_ok,
                 "usar_externas_default": True,
             },
         }
@@ -736,6 +741,7 @@ class StateManager:
         conteudo_manual: str,
         usar_ia: bool = True,
         usar_externas: bool = True,
+        edicao_extra: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         novo = analyze_manual_text(
             url_original,
@@ -744,12 +750,23 @@ class StateManager:
             usar_ia=usar_ia,
             usar_externas=usar_externas,
         )
+        if edicao_extra and novo.get("status") == STATUS_OK:
+            tem_campo = any(
+                str(edicao_extra.get(k) or "").strip()
+                for k in ("segmento", "categorias", "notas_adicionais")
+            )
+            if tem_campo:
+                novo = aplicar_edicao_manual(novo, edicao_extra)
         with self._lock:
             atuais = [dict(r) for r in self.results]
         substituido = False
         atualizados = []
         for item in atuais:
             if not substituido and str(item.get("id")) == str(id_linha) and item.get("url_original") == url_original:
+                if item.get("origem_entrada"):
+                    novo["origem_entrada"] = item["origem_entrada"]
+                if item.get("ordem_insercao"):
+                    novo["ordem_insercao"] = item["ordem_insercao"]
                 atualizados.append(novo)
                 substituido = True
             else:
@@ -780,6 +797,38 @@ class StateManager:
         if alvo is None:
             raise KeyError("Loja não encontrada no lote atual.")
         atualizado_item = aplicar_reclame_aqui_manual(alvo, dados_ra)
+        novos = [
+            atualizado_item if (str(item.get("id")) == str(id_linha) and item.get("url_original") == url_original) else item
+            for item in atuais
+        ]
+        ordenados = self._salvar_disco(novos)
+        with self._lock:
+            self.results = ordenados
+        final_item = next(
+            (x for x in ordenados if str(x.get("id")) == str(id_linha) and x.get("url_original") == url_original),
+            atualizado_item,
+        )
+        return {
+            "item": final_item,
+            "results": ordenados,
+            "summary": _resumo_resultados(ordenados),
+        }
+
+    def update_lead_manual_edit(self, id_linha: str, url_original: str, edicao: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            atuais = [dict(r) for r in self.results]
+        alvo = next(
+            (item for item in atuais if str(item.get("id")) == str(id_linha) and item.get("url_original") == url_original),
+            None,
+        )
+        if alvo is None:
+            raise KeyError("Loja não encontrada no lote atual.")
+        atualizado_item = aplicar_edicao_manual(alvo, edicao)
+        # Preserva metadados de inserção
+        if alvo.get("origem_entrada"):
+            atualizado_item["origem_entrada"] = alvo["origem_entrada"]
+        if alvo.get("ordem_insercao"):
+            atualizado_item["ordem_insercao"] = alvo["ordem_insercao"]
         novos = [
             atualizado_item if (str(item.get("id")) == str(id_linha) and item.get("url_original") == url_original) else item
             for item in atuais
@@ -845,7 +894,8 @@ async def api_analyze_batch(request: Request) -> JSONResponse:
     body = await request.json()
     raw_items = body.get("items") or []
     mode = body.get("mode", "replace")
-    usar_ia = bool(body.get("usar_ia", True))
+    default_ia = analyzer.api_key_configurada()
+    usar_ia = False if analyzer.modo_sem_ia() else bool(body.get("usar_ia", default_ia))
     usar_externas = bool(body.get("usar_externas", True))
     limit = body.get("limit")
 
@@ -918,7 +968,8 @@ async def api_analyze_single(request: Request) -> JSONResponse:
     url_bruta = str(body.get("url") or "").strip()
     if not url_bruta:
         return JSONResponse({"error": "Informe uma URL para analisar."}, status_code=400)
-    usar_ia = bool(body.get("usar_ia", True))
+    default_ia = analyzer.api_key_configurada()
+    usar_ia = False if analyzer.modo_sem_ia() else bool(body.get("usar_ia", default_ia))
     usar_externas = bool(body.get("usar_externas", True))
     res = await asyncio.to_thread(STATE.analyze_single_now, url_bruta, usar_ia, usar_externas)
     return JSONResponse(res)
@@ -929,7 +980,8 @@ async def api_analyze_manual(request: Request) -> JSONResponse:
     id_linha = str(body.get("id") or "")
     url_original = str(body.get("url_original") or "").strip()
     conteudo = str(body.get("conteudo_manual") or "").strip()
-    usar_ia = bool(body.get("usar_ia", True))
+    default_ia = analyzer.api_key_configurada()
+    usar_ia = False if analyzer.modo_sem_ia() else bool(body.get("usar_ia", default_ia))
     usar_externas = bool(body.get("usar_externas", True))
 
     if len(conteudo) < 40:
@@ -937,6 +989,14 @@ async def api_analyze_manual(request: Request) -> JSONResponse:
             {"error": "Cole pelo menos 40 caracteres do conteúdo visível da página."},
             status_code=400,
         )
+    edicao_extra = {}
+    if str(body.get("segmento") or "").strip():
+        edicao_extra["segmento"] = str(body.get("segmento")).strip()
+    if body.get("categorias") not in (None, ""):
+        edicao_extra["categorias"] = body.get("categorias")
+    if str(body.get("notas_adicionais") or "").strip():
+        edicao_extra["notas_adicionais"] = str(body.get("notas_adicionais")).strip()
+
     res = await asyncio.to_thread(
         STATE.analyze_manual_entry,
         id_linha,
@@ -944,6 +1004,7 @@ async def api_analyze_manual(request: Request) -> JSONResponse:
         conteudo,
         usar_ia,
         usar_externas,
+        edicao_extra or None,
     )
     return JSONResponse(res)
 
@@ -954,6 +1015,19 @@ async def api_reclame_aqui_manual(request: Request) -> JSONResponse:
     url_original = str(body.get("url_original") or "").strip()
     try:
         res = await asyncio.to_thread(STATE.update_reclame_aqui_manual, id_linha, url_original, body)
+        return JSONResponse(res)
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+
+
+async def api_lead_editar(request: Request) -> JSONResponse:
+    body = await request.json()
+    id_linha = str(body.get("id") or "")
+    url_original = str(body.get("url_original") or "").strip()
+    if not id_linha:
+        return JSONResponse({"error": "ID da loja é obrigatório."}, status_code=400)
+    try:
+        res = await asyncio.to_thread(STATE.update_lead_manual_edit, id_linha, url_original, body)
         return JSONResponse(res)
     except KeyError as exc:
         return JSONResponse({"error": str(exc)}, status_code=404)
@@ -1364,6 +1438,7 @@ routes = [
     Route("/api/analyze/single", api_analyze_single, methods=["POST"]),
     Route("/api/analyze/manual", api_analyze_manual, methods=["POST"]),
     Route("/api/reclame-aqui/manual", api_reclame_aqui_manual, methods=["POST"]),
+    Route("/api/lead/editar", api_lead_editar, methods=["POST"]),
     Route("/api/results/clear", api_results_clear, methods=["POST"]),
     Route("/api/export/csv", api_export_csv),
     Route("/api/export/xlsx", api_export_xlsx),

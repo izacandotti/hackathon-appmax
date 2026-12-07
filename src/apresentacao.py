@@ -6,20 +6,13 @@ Transforma um dicionário de resultado (formato contract.py / pipeline.py) em um
   - COMERCIAL ("Vale perseguir?")
   - SUPORTE   ("O que vai dar trabalho?")
   - RISCO     ("Dá para confiar?")
-
-Regras:
-- Nenhuma lógica de coleta, nota, squad, fila ou CSV é alterada aqui.
-- Nenhuma chamada à IA: todas as frases são montadas por templates sobre campos já existentes.
-- Nenhum nome técnico interno (snake_case, "(+3)", "Regra 2", "marcador no HTML:") aparece no texto principal.
-- Toda prova fica em segundo plano em chips de fonte ({nome, trecho, url, url_curta, data}).
-- Fato e Hipótese sempre separados.
 """
 
 from __future__ import annotations
 
 import re
 from datetime import datetime
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 
 # ---------------------------------------------------------------------------
 # Dicionário de tradução de chaves internas -> português natural
@@ -94,6 +87,9 @@ ROTULOS: dict[str, str] = {
     "ingressos": "ingressos ou eventos",
     "produtos_adultos": "produto adulto",
     "marcas_famosas": "marca famosa com indício de falsificação",
+    "tipo_produto_desconhecido": "tipo de produto não identificado",
+    "marketplace_catalogo_terceiros": "marketplace com catálogo de terceiros",
+    "contexto_web": "pesquisa pública na internet",
 }
 
 _REDES_ROTULOS = {
@@ -396,6 +392,12 @@ def _nome_fonte_curto(fonte: str, url: str = "") -> str:
         return "Procon-SP"
     if "safe browsing" in f:
         return "Safe Browsing"
+    if "wikipedia" in f or "wikipedia.org" in u:
+        return "Wikipedia"
+    if "duckduckgo" in f or "duckduckgo.com" in u:
+        return "DuckDuckGo"
+    if "revisão manual" in f or "analista" in f or "edicao manual" in f or "edição manual" in f:
+        return "Revisão manual"
     if "sitemap" in f:
         return "Sitemap"
     if f == "menu":
@@ -671,12 +673,16 @@ def resumo(r: dict) -> dict:
     # Limpa parênteses de "(interpretação...)" no resumo
     seg_curto = re.sub(r"\s*\([^)]*interpreta[^)]*\)\s*", "", seg, flags=re.I).strip(" -–—.")
     seg_curto = re.sub(r"\s*[-–—]\s*interpretação.*$", "", seg_curto, flags=re.I).strip()
+    cats = [str(c).strip() for c in (s.get("categorias") or []) if str(c).strip() and str(c).strip().lower() != "desconhecido"]
 
     partes_l1 = []
     if seg_curto:
         # Capitaliza primeira letra preservando siglas
         seg_ini = seg_curto[0].upper() + seg_curto[1:]
         partes_l1.append(seg_ini)
+    elif cats:
+        cats_txt = ", ".join(cats[:4])
+        partes_l1.append(cats_txt[0].upper() + cats_txt[1:])
     else:
         partes_l1.append("Loja online")
 
@@ -714,6 +720,7 @@ def resumo(r: dict) -> dict:
         "status": "ok",
         "linha1": linha1,
         "linha2": linha2,
+        "categorias": cats,
         "frase_resumo": f"{linha1} {linha2}",
         "metricas": {
             "potencial": pot if isinstance(pot, (int, float)) else "Inconclusivo",
@@ -763,16 +770,27 @@ def card_comercial(r: dict) -> dict:
         seg = ""
     seg = re.sub(r"\s*\([^)]*interpreta[^)]*\)\s*", "", seg, flags=re.I).strip(" -–—.")
     seg = re.sub(r"\s*[-–—]\s*interpretação.*$", "", seg, flags=re.I).strip()
-    cats = [str(c).strip() for c in (s.get("categorias") or []) if str(c).strip()]
+    cats = [str(c).strip() for c in (s.get("categorias") or []) if str(c).strip() and str(c).strip().lower() != "desconhecido"]
     if seg and cats:
-        o_que_vende = f"{seg} — {', '.join(cats[:4])}."
+        if seg.lower() == ", ".join(cats[:4]).lower() or seg.lower() == ", ".join(cats).lower():
+            o_que_vende = f"{', '.join(cats[:8])}."
+        else:
+            o_que_vende = f"{seg} — {', '.join(cats[:8])}."
     elif seg:
         o_que_vende = f"{seg}."
     elif cats:
-        o_que_vende = f"Vende {', '.join(cats[:5])}."
+        o_que_vende = f"Vende {', '.join(cats[:8])}."
     else:
         o_que_vende = "Não identificado nas páginas coletadas."
-    ev_seg = _buscar_evidencia_site(r, ("marca", "loja", "produtos", "cosmét", "moda")) or ev_site_geral
+    ev_manual_prod = next(
+        (
+            e for e in (r.get("evidencias") or [])
+            if "analista" in str(e.get("fonte", "")).lower()
+            and any(k in str(e.get("trecho", "")).lower() for k in ("categoria", "segmento"))
+        ),
+        None,
+    )
+    ev_seg = ev_manual_prod or _buscar_evidencia_site(r, ("marca", "loja", "produtos", "cosmét", "moda")) or ev_site_geral
     chips_vende = _dedup_chips([chip_fonte(ev_seg)]) if (seg or cats) else []
 
     # 2. Para quem
@@ -1185,6 +1203,15 @@ def card_risco(r: dict) -> dict:
         seg = ""
     seg = re.sub(r"\s*\([^)]*interpreta[^)]*\)\s*", "", seg, flags=re.I).strip(" -–—.")
     seg = re.sub(r"\s*[-–—]\s*interpretação.*$", "", seg, flags=re.I).strip()
+    cats_prod = [str(c).strip() for c in (s.get("categorias") or []) if str(c).strip() and str(c).strip().lower() != "desconhecido"]
+    if seg and cats_prod and seg.lower() not in (", ".join(cats_prod[:4]).lower(), ", ".join(cats_prod).lower()):
+        prod_desc = f"{seg} ({', '.join(cats_prod[:5])})"
+    elif seg:
+        prod_desc = seg
+    elif cats_prod:
+        prod_desc = ", ".join(cats_prod[:5])
+    else:
+        prod_desc = ""
 
     rot_cat_map = {
         "permitido": "categoria permitida",
@@ -1196,13 +1223,15 @@ def card_risco(r: dict) -> dict:
         if val_cat == "permitido" and r.get("nivel_risco") == "ok":
             # Nunca afirma "nenhum produto restrito" sem informar a cobertura verificada
             cat_txt = (
-                f"Categoria permitida: {seg}. Nenhum produto proibido ou restrito encontrado em {cob_pol_resumo}."
-                if seg else f"Categoria permitida. Nenhum produto proibido ou restrito encontrado em {cob_pol_resumo}."
+                f"Categoria permitida: {prod_desc}. Nenhum produto proibido ou restrito encontrado em {cob_pol_resumo}."
+                if prod_desc else f"Categoria permitida. Nenhum produto proibido ou restrito encontrado em {cob_pol_resumo}."
             )
         else:
-            cat_txt = f"{seg}: {rot_cat_map[val_cat]}." if seg else f"{rot_cat_map[val_cat].capitalize()}."
+            cat_txt = f"{prod_desc}: {rot_cat_map[val_cat]}." if prod_desc else f"{rot_cat_map[val_cat].capitalize()}."
+    elif prod_desc and r.get("nivel_risco") == "ok":
+        cat_txt = f"{prod_desc}: nenhum produto proibido ou restrito encontrado em {cob_pol_resumo}."
     else:
-        cat_txt = f"{seg}: enquadramento na política não confirmado." if seg else "Categoria do produto não identificada."
+        cat_txt = f"{prod_desc}: enquadramento na política não confirmado." if prod_desc else "Categoria do produto não identificada."
 
     notas_palavra = []
     for lim in (r.get("limitacoes") or []):
@@ -1230,6 +1259,18 @@ def card_risco(r: dict) -> dict:
     chips_rep: list[dict | None] = []
     nao_verificado = []
     link_ra_manual = None
+    links_ra_acao: list[dict] = []
+
+    nome_busca_ra = str(r.get("nome_loja") or "").strip()
+    if not nome_busca_ra or nome_busca_ra.lower() == "desconhecido":
+        dom_ra = str(r.get("dominio") or "").strip()
+        nome_busca_ra = dom_ra.split(".")[0] if dom_ra and dom_ra != "desconhecido" else str(ra.get("slug") or "")
+    url_busca_ra = ra.get("url_busca") or (
+        f"https://www.reclameaqui.com.br/busca/?q={quote_plus(nome_busca_ra)}" if nome_busca_ra else "https://www.reclameaqui.com.br/"
+    )
+    url_google_ra = ra.get("url_google") or (
+        f"https://www.google.com/search?q={quote_plus(f'site:reclameaqui.com.br/empresa {nome_busca_ra}')}" if nome_busca_ra else ""
+    )
 
     if procon.get("encontrado"):
         partes_rep.append("Consta na lista 'Evite esses Sites' do Procon-SP.")
@@ -1253,8 +1294,19 @@ def card_risco(r: dict) -> dict:
     else:
         partes_rep.append("Não conseguimos ler o Reclame Aqui automaticamente (acesso bloqueado).")
         nao_verificado.append("reputação no Reclame Aqui")
-        if ra.get("url"):
-            link_ra_manual = {"rotulo": "Conferir no Reclame Aqui ↗", "url": _url_segura(ra["url"])}
+        if ra.get("selo_no_site") and ra.get("url"):
+            # Link oficial confirmado no HTML da loja
+            link_ra_manual = {"rotulo": "Abrir Reclame Aqui ↗", "url": _url_segura(ra.get("url_direta") or ra["url"])}
+            links_ra_acao = [
+                link_ra_manual,
+                {"rotulo": "Buscar no Reclame Aqui ↗", "url": _url_segura(url_busca_ra)},
+            ]
+        else:
+            # Slug não confirmado no site: evita 404 abrindo busca oficial do Reclame Aqui + busca direta no Google
+            link_ra_manual = {"rotulo": "Buscar no Reclame Aqui ↗", "url": _url_segura(url_busca_ra)}
+            links_ra_acao = [link_ra_manual]
+            if url_google_ra:
+                links_ra_acao.append({"rotulo": "Encontrar página exata (Google) ↗", "url": _url_segura(url_google_ra)})
 
     if cg.get("encontrado") and (cg.get("total_reclamacoes") or 0) > 0:
         partes_rep.append(
@@ -1316,7 +1368,7 @@ def card_risco(r: dict) -> dict:
 
     linhas = [
         {"rotulo": "Categoria do produto", "texto": cat_txt, "nota_pequena": nota_palavra, "chips": chips_cat},
-        {"rotulo": "Reputação", "texto": rep_txt, "link_acao": link_ra_manual, "chips": _dedup_chips(chips_rep)},
+        {"rotulo": "Reputação", "texto": rep_txt, "link_acao": link_ra_manual, "links_acao": links_ra_acao, "chips": _dedup_chips(chips_rep)},
         {"rotulo": "Dados da empresa", "texto": emp_txt, "chips": _dedup_chips(chips_emp)},
         {"rotulo": "Sinais de fraude", "texto": fraude_txt, "chips": chips_fraude},
         {"rotulo": "Cobertura da política", "texto": f"{cob_pol_texto}.", "chips": []},
@@ -1467,6 +1519,10 @@ def modelo_painel(r: dict) -> dict:
                 f"Consumidor.gov ({cg.get('empresa')}): {cg.get('taxa_resolvidas_pct')}% de reclamações resolvidas "
                 f"({cg.get('total_reclamacoes')} reclamações, satisfação {cg.get('satisfacao_1_5')}/5)."
             )
+        ctx_web = (r.get("sinais_resumo") or {}).get("contexto_web") or r.get("contexto_web") or {}
+        if isinstance(ctx_web, dict) and ctx_web.get("resumo"):
+            mp_nota = " (opera como marketplace — alta probabilidade de catálogo de terceiros/restritos)" if ctx_web.get("eh_marketplace") else ""
+            extras_externos.append(f"Pesquisa pública ({ctx_web.get('fonte', 'Web')}): {ctx_web['resumo']}{mp_nota}")
         return {
             "analisavel": False,
             "resumo": cab,
@@ -1481,6 +1537,8 @@ def modelo_painel(r: dict) -> dict:
         "comercial": card_comercial(r),
         "suporte": card_suporte(r),
         "risco": card_risco(r),
+        "notas_adicionais": str(r.get("notas_adicionais") or "").strip(),
+        "editado_manualmente": bool(r.get("editado_manualmente")),
         "limitacoes": limitacoes(r),
         "detalhes_tecnicos": detalhes_tecnicos(r),
     }

@@ -32,8 +32,10 @@
       usar_externas: true,
     },
     filterSquad: 'all',
+    filterStatusGroup: 'all', // 'all' | 'prontas' | 'revisao_humana' | 'bloqueadas' | 'nao_analisaveis'
     searchQuery: '',
     selectedKey: null, // `${id}::${url_original}`
+    autoOpenEditKey: null, // abre o editor do card automaticamente após coleta manual
     pendingCsv: null,  // { filename, rows: [{id, url_bruta}] }
     pendingUrls: [],   // string[]
     ranking: null,     // resposta de GET /api/ranking (Leads x Produtos)
@@ -220,10 +222,27 @@
   // -------------------------------------------------------------------------
   // Filtros
   // -------------------------------------------------------------------------
+  const SUMMARY_FILTER_LABELS = {
+    prontas: 'Prontas para prospecção',
+    revisao_humana: 'Revisão humana',
+    bloqueadas: 'Bloqueadas',
+    nao_analisaveis: 'Não analisáveis',
+  };
+
+  function matchesSummaryGroup(r, group) {
+    if (!group || group === 'all') return true;
+    if (group === 'prontas') return r?.status === 'ok' && r?.nivel_risco === 'ok';
+    if (group === 'revisao_humana') return r?.status === 'ok' && r?.nivel_risco === 'revisao_humana';
+    if (group === 'bloqueadas') return r?.status === 'ok' && r?.nivel_risco === 'bloqueado';
+    if (group === 'nao_analisaveis') return r?.status !== 'ok';
+    return true;
+  }
+
   function getFilteredResults() {
     const q = state.searchQuery.trim().toLowerCase();
     return state.results.filter((r) => {
       if (state.filterSquad !== 'all' && squadBucket(r) !== state.filterSquad) return false;
+      if (!matchesSummaryGroup(r, state.filterStatusGroup)) return false;
       if (!q) return true;
       const hay = [
         r.id,
@@ -232,6 +251,7 @@
         r.url_normalizada,
         r.dominio,
         r.segmento,
+        Array.isArray(r.sinais_resumo?.categorias) ? r.sinais_resumo.categorias.join(' ') : '',
         r.squad,
         r.motivo_erro,
       ].map((v) => String(v || '').toLowerCase()).join(' ');
@@ -427,7 +447,11 @@
 
     container.querySelectorAll('[data-squad-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.filterSquad = btn.getAttribute('data-squad-filter') || 'all';
+        const nextSquad = btn.getAttribute('data-squad-filter') || 'all';
+        state.filterSquad = nextSquad;
+        if (nextSquad === 'all' && state.filterStatusGroup !== 'all') {
+          state.filterStatusGroup = 'all';
+        }
         renderCurrentView();
       });
     });
@@ -468,19 +492,23 @@
 
   function sortByInsertionOrder(list) {
     return [...list].sort((a, b) => {
-      const aMan = a?.origem_entrada === 'manual' ? 1 : 0;
-      const bMan = b?.origem_entrada === 'manual' ? 1 : 0;
-      if (aMan !== bMan) return aMan - bMan;
       const aOrd = Number(a?.ordem_insercao);
       const bOrd = Number(b?.ordem_insercao);
       if (Number.isFinite(aOrd) && aOrd > 0 && Number.isFinite(bOrd) && bOrd > 0 && aOrd !== bOrd) {
         return aOrd - bOrd;
       }
+      const aMan = a?.origem_entrada === 'manual' ? 1 : 0;
+      const bMan = b?.origem_entrada === 'manual' ? 1 : 0;
+      if (aMan !== bMan) return aMan - bMan;
       const aId = /^\d+$/.test(String(a?.id || '')) ? parseInt(a.id, 10) : 999999;
       const bId = /^\d+$/.test(String(b?.id || '')) ? parseInt(b.id, 10) : 999999;
       if (aId !== bId) return aId - bId;
       return String(a?.id || '').localeCompare(String(b?.id || ''), 'pt-BR');
     });
+  }
+
+  function sortByMostRecent(list) {
+    return sortByInsertionOrder(list).reverse();
   }
 
   function buildInsertionLabelsMap(allResults) {
@@ -513,8 +541,16 @@
       }
     }
     if (subEl) {
-      subEl.innerHTML = `Na ordem em que as URLs foram inseridas: primeiro as do CSV, depois as adicionadas à mão. Para ver por potencial, abra <button type="button" id="cards-goto-ranking-btn" class="font-semibold text-ink-primary underline underline-offset-4 hover:opacity-80">Ranking</button>.`;
+      const statusLabel = SUMMARY_FILTER_LABELS[state.filterStatusGroup] || '';
+      const activeBadge = statusLabel
+        ? ` <span class="inline-flex items-center gap-gutter-xs rounded-full bg-lilac-tint text-ink-primary px-gutter-sm py-0.5 ml-1 font-label text-label-sm align-middle"><span>Filtro: ${esc(statusLabel)}</span><button type="button" id="cards-clear-summary-filter" aria-label="Remover filtro de resumo" class="hover:opacity-70 font-semibold leading-none">&times;</button></span>`
+        : '';
+      subEl.innerHTML = `Mais recentes no topo: as lojas adicionadas por último aparecem primeiro. Para ver por potencial, abra <button type="button" id="cards-goto-ranking-btn" class="font-semibold text-ink-primary underline underline-offset-4 hover:opacity-80">Ranking</button>.${activeBadge}`;
       document.getElementById('cards-goto-ranking-btn')?.addEventListener('click', () => setView('ranking-potencial'));
+      document.getElementById('cards-clear-summary-filter')?.addEventListener('click', () => {
+        state.filterStatusGroup = 'all';
+        renderCurrentView();
+      });
     }
 
     renderSquadFilterPills('cards-squad-filters');
@@ -523,18 +559,29 @@
     if (!grid) return;
 
     const insertionMap = buildInsertionLabelsMap(state.results);
-    const filtrados = sortByInsertionOrder(getFilteredResults());
-    const inflight = (job.active && state.filterSquad === 'all' && !state.searchQuery.trim())
+    const filtrados = sortByMostRecent(getFilteredResults());
+    const inflight = (job.active && state.filterSquad === 'all' && state.filterStatusGroup === 'all' && !state.searchQuery.trim())
       ? (job.in_flight || [])
       : [];
 
     if (filtrados.length === 0 && inflight.length === 0) {
+      const hasAnyFilter = state.filterSquad !== 'all' || state.filterStatusGroup !== 'all' || Boolean(state.searchQuery.trim());
       grid.innerHTML = `
         <div class="md:col-span-2 rounded-lg bg-surface p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
           <p class="font-headline text-headline-sm text-ink-primary">${job.active ? 'Iniciando análise das primeiras lojas…' : 'Nenhuma loja encontrada neste filtro'}</p>
-          <p class="text-body-sm text-ink-muted">${job.active ? 'Os cards aparecerão aqui automaticamente à medida que cada URL for concluída.' : 'Limpe a busca ou troque o filtro de squad para ver todas as lojas do lote.'}</p>
+          <p class="text-body-sm text-ink-muted">${job.active ? 'Os cards aparecerão aqui automaticamente à medida que cada URL for concluída.' : 'Limpe a busca ou os filtros de squad e resumo para ver todas as lojas do lote.'}</p>
+          ${hasAnyFilter ? `<button type="button" id="cards-reset-filters-btn" class="mt-gutter-xs rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-md hover:bg-ink-secondary transition-colors duration-state-change">Mostrar todas as lojas</button>` : ''}
         </div>
       `;
+      document.getElementById('cards-reset-filters-btn')?.addEventListener('click', () => {
+        state.filterSquad = 'all';
+        state.filterStatusGroup = 'all';
+        state.searchQuery = '';
+        const searchInput = document.getElementById('global-search');
+        if (searchInput) searchInput.value = '';
+        document.getElementById('clear-search-btn')?.classList.add('hidden');
+        renderCurrentView();
+      });
       return;
     }
 
@@ -613,6 +660,19 @@
       const pot = r.potencial !== undefined && r.potencial !== 'desconhecido' ? r.potencial : '—';
       const risText = rm.score !== null ? `Risco ${rm.score} · ${rm.shortLabel}` : `Risco · ${rm.shortLabel}`;
       const squadLabel = squadBucket(r);
+      const segRaw = String(r.segmento || '').trim();
+      const segClean = (segRaw && segRaw.toLowerCase() !== 'desconhecido') ? segRaw : '';
+      const catsCard = Array.isArray(r.sinais_resumo?.categorias)
+        ? r.sinais_resumo.categorias.map((c) => String(c || '').trim()).filter((c) => c && c.toLowerCase() !== 'desconhecido')
+        : [];
+      const catsPillsHtml = catsCard.length > 0
+        ? `<div class="mt-gutter-sm flex flex-wrap items-center gap-1.5">
+            ${catsCard.slice(0, 4).map((c) => `<span class="inline-flex items-center rounded-full bg-surface/75 text-ink-primary px-2.5 py-0.5 font-label text-[11px] leading-4 max-w-full truncate">${esc(c)}</span>`).join('')}
+            ${catsCard.length > 4 ? `<span class="text-[11px] text-ink-secondary font-label tabular-nums">+${catsCard.length - 4}</span>` : ''}
+          </div>`
+        : (segClean
+          ? `<p class="mt-gutter-xs text-body-sm text-ink-secondary truncate" title="${esc(segClean)}">${esc(segClean)}</p>`
+          : '');
 
       return `
         <article class="rounded-lg ${sm.bg} ${sm.text} ${arriveCls} p-gutter-lg flex flex-col justify-between gap-gutter-lg">
@@ -631,6 +691,7 @@
             ${url
               ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center text-body-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary break-all">${esc(dom)} ↗</a>`
               : `<span class="text-body-sm text-ink-secondary break-all">${esc(dom)}</span>`}
+            ${catsPillsHtml}
           </div>
           <footer class="flex items-center justify-between gap-gutter-sm">
             <span class="inline-flex items-center gap-gutter-xs rounded-full bg-surface/80 text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums whitespace-nowrap">
@@ -648,7 +709,7 @@
       `;
     }).join('');
 
-    grid.innerHTML = doneCardsHtml + inflightCardsHtml;
+    grid.innerHTML = inflightCardsHtml + doneCardsHtml;
     state.recentKeys.clear();
 
     grid.querySelectorAll('[data-open-store]').forEach((btn) => {
@@ -673,6 +734,19 @@
     document.getElementById('summary-revisao').textContent = String(s.revisao_humana);
     document.getElementById('summary-bloqueadas').textContent = String(s.bloqueadas);
     document.getElementById('summary-nao-analisaveis').textContent = String(s.nao_analisaveis);
+
+    const clearSumBtn = document.getElementById('summary-filter-clear');
+    if (clearSumBtn) {
+      clearSumBtn.classList.toggle('hidden', state.filterStatusGroup === 'all');
+    }
+    document.querySelectorAll('[data-summary-filter]').forEach((btn) => {
+      const grp = btn.getAttribute('data-summary-filter');
+      const isActive = state.filterStatusGroup === grp;
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      btn.classList.toggle('bg-lilac-tint', isActive);
+      btn.classList.toggle('font-semibold', isActive);
+      btn.classList.toggle('hover:bg-cream-ground', !isActive);
+    });
 
     const bar = document.getElementById('summary-bar');
     if (bar) {
@@ -1111,6 +1185,16 @@
           <form id="manual-collect-form" class="flex flex-col gap-gutter-sm">
             <label for="manual-collect-text" class="visually-hidden">Texto ou HTML copiado do navegador</label>
             <textarea id="manual-collect-text" rows="5" placeholder="Cole aqui o texto visível (ou código-fonte HTML) da loja aberta no navegador…" class="w-full rounded-DEFAULT bg-cream-ground border border-border-subtle p-gutter-md text-body-sm text-ink-primary placeholder:text-ink-muted focus:ring-2 focus:ring-primary"></textarea>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                <span>Tipo de produto / segmento (opcional)</span>
+                <input id="manual-segmento" type="text" placeholder="Ex.: Dermocosméticos, Moda feminina, Eletrônicos" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+              </label>
+              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                <span>Categorias de produtos (opcional, separadas por vírgula)</span>
+                <input id="manual-categorias" type="text" placeholder="Ex.: Skincare, Protetor solar, Hidratantes" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+              </label>
+            </div>
             <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
               <div class="flex items-center gap-gutter-md text-body-sm text-ink-secondary">
                 <label class="inline-flex items-center gap-gutter-xs cursor-pointer">
@@ -1245,17 +1329,27 @@
       : `<li class="text-body-sm text-ink-muted">Nenhum ponto crítico identificado.</li>`;
 
     // Card RISCO
-    const risLinhasHtml = ris.linhas.map((l) => `
-      <div class="text-body-sm leading-relaxed flex flex-col gap-1">
-        <div>
-          <strong class="font-semibold text-ink-primary">${esc(l.rotulo)}:</strong>
-          <span class="text-ink-secondary">${esc(l.texto)}</span>
-          ${l.link_acao?.url ? `<a href="${esc(l.link_acao.url)}" target="_blank" rel="noopener noreferrer" class="ml-1 underline underline-offset-4 text-ink-primary font-medium">${esc(l.link_acao.rotulo)}</a>` : ''}
-          ${renderProofChips(l.chips)}
+    const risLinhasHtml = ris.linhas.map((l) => {
+      const acoes = (Array.isArray(l.links_acao) && l.links_acao.length > 0)
+        ? l.links_acao
+        : (l.link_acao?.url ? [l.link_acao] : []);
+      const acoesHtml = acoes.filter((a) => a && a.url).map((a) => `
+        <a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-full bg-cream-ground border border-border-subtle px-2.5 py-0.5 text-[12px] font-medium text-ink-primary hover:bg-surface-muted transition-colors duration-state-change">
+          ${esc(a.rotulo)}
+        </a>
+      `).join('');
+      return `
+        <div class="text-body-sm leading-relaxed flex flex-col gap-1">
+          <div>
+            <strong class="font-semibold text-ink-primary">${esc(l.rotulo)}:</strong>
+            <span class="text-ink-secondary">${esc(l.texto)}</span>
+            ${renderProofChips(l.chips)}
+          </div>
+          ${acoesHtml ? `<div class="flex flex-wrap items-center gap-gutter-xs pt-0.5">${acoesHtml}</div>` : ''}
+          ${l.nota_pequena ? `<p class="text-[12px] text-ink-muted">${esc(l.nota_pequena)}</p>` : ''}
         </div>
-        ${l.nota_pequena ? `<p class="text-[12px] text-ink-muted">${esc(l.nota_pequena)}</p>` : ''}
-      </div>
-    `).join('');
+      `;
+    }).join('');
 
     const risAlertasHtml = ris.alertas.length > 0
       ? `<ul class="flex flex-col gap-gutter-xs">${ris.alertas.map((a) => `
@@ -1293,6 +1387,10 @@
               <input id="ra-in-voltaria" type="number" step="0.1" min="0" max="100" value="${esc(ra.voltaria_negocio_pct ?? '')}" placeholder="75.0" class="rounded-sm bg-surface border border-border-subtle px-2 py-1 text-body-sm text-ink-primary">
             </label>
           </div>
+          <label class="flex flex-col gap-0.5 text-[11px] text-ink-secondary">
+            <span>Ou cole o resumo copiado da página do Reclame Aqui (opcional)</span>
+            <textarea id="ra-in-texto" rows="2" placeholder="Ex.: Nota 8.4/10 · 92% das reclamações resolvidas · 80% voltariam a fazer negócio" class="rounded-sm bg-surface border border-border-subtle px-2 py-1 text-body-sm text-ink-primary placeholder:text-ink-muted"></textarea>
+          </label>
           <div class="flex flex-wrap items-center justify-between gap-gutter-xs">
             <select id="ra-in-classificacao" aria-label="Classificação Reclame Aqui" class="rounded-full bg-surface border border-border-subtle px-gutter-sm py-1 text-label-sm text-ink-primary">
               <option value="">Classificação…</option>
@@ -1417,6 +1515,11 @@
             </div>
             <p class="text-body-md text-ink-primary text-pretty">${esc(res.linha1)}</p>
             <p class="text-body-sm font-medium text-ink-secondary">${esc(res.linha2)}</p>
+            ${Array.isArray(res.categorias) && res.categorias.length > 0 ? `
+              <div class="flex flex-wrap items-center gap-1.5 pt-1" aria-label="Categorias de produtos">
+                ${res.categorias.slice(0, 8).map((c) => `<span class="inline-flex items-center rounded-full bg-surface/80 text-ink-primary px-gutter-sm py-0.5 font-label text-label-sm">${esc(c)}</span>`).join('')}
+              </div>
+            ` : ''}
           </div>
           <span class="inline-flex items-center rounded-full bg-surface text-ink-primary px-gutter-md py-gutter-xs font-label text-label-sm tabular-nums shrink-0">
             ${esc(idBadge)}
@@ -1509,6 +1612,115 @@
         </article>
       </div>
 
+      ${model.notas_adicionais ? `
+        <div class="rounded-lg bg-surface text-ink-primary p-gutter-lg flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="text-[11px] uppercase tracking-[0.14em] text-ink-muted font-semibold">Informações adicionadas pelo analista</span>
+            <span class="rounded-full bg-lilac-tint text-ink-primary px-2.5 py-0.5 text-[11px] font-medium">Revisão manual</span>
+          </div>
+          <p class="text-body-sm text-ink-primary whitespace-pre-line">${esc(model.notas_adicionais)}</p>
+        </div>
+      ` : ''}
+
+      <!-- Painel editável: permite editar informações extraídas e adicionar mais dados após revisão manual -->
+      ${(() => {
+        const sr = r.sinais_resumo || {};
+        const pr = sr.precos || {};
+        const meiosSet = new Set(sr.meios_pagamento || []);
+        const catR = (sr.categoria_risco && typeof sr.categoria_risco === 'object') ? (sr.categoria_risco.valor || '') : '';
+        const shouldOpen = state.autoOpenEditKey === itemKey(r);
+        if (shouldOpen) state.autoOpenEditKey = null;
+        return `
+          <details id="edit-lead-panel" ${shouldOpen ? 'open' : ''} class="rounded-lg bg-surface text-ink-primary p-gutter-lg">
+            <summary class="cursor-pointer font-headline text-headline-sm text-ink-primary flex items-center justify-between gap-gutter-sm">
+              <span>Editar informações extraídas e adicionar mais dados</span>
+              <span class="text-label-sm font-body text-ink-muted">${model.editado_manualmente ? 'Editado pelo analista' : 'Revisão manual'}</span>
+            </summary>
+            <form id="edit-lead-form" class="mt-gutter-md pt-gutter-md border-t border-border-subtle flex flex-col gap-gutter-md">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>Nome da loja</span>
+                  <input id="ed-nome" type="text" value="${esc(res.nome || '')}" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>Tipo de produto / segmento</span>
+                  <input id="ed-segmento" type="text" value="${esc(r.segmento && r.segmento !== 'desconhecido' ? r.segmento : '')}" placeholder="Ex.: Dermocosméticos, Moda feminina, Eletrônicos" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary md:col-span-2">
+                  <span>Categorias de produtos que a loja vende (separadas por vírgula)</span>
+                  <input id="ed-categorias" type="text" value="${esc(Array.isArray(sr.categorias) ? sr.categorias.join(', ') : '')}" placeholder="Ex.: Skincare, Protetor solar, Hidratantes, Maquiagem" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>Público-alvo</span>
+                  <input id="ed-publico" type="text" value="${esc(sr.publico_alvo && sr.publico_alvo !== 'desconhecido' ? sr.publico_alvo : '')}" placeholder="Ex.: Mulheres 25-45 anos, atletas" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>Plataforma de e-commerce</span>
+                  <input id="ed-plataforma" type="text" value="${esc(sr.plataforma || '')}" placeholder="Ex.: Shopify, VTEX, Nuvemshop, Própria" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>CNPJ (consulta BrasilAPI automaticamente)</span>
+                  <input id="ed-cnpj" type="text" value="${esc(sr.cnpj || '')}" placeholder="00.000.000/0001-00" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>Enquadramento na política de produtos</span>
+                  <select id="ed-cat-risco" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                    <option value="">Manter atual</option>
+                    <option value="permitido" ${catR === 'permitido' ? 'selected' : ''}>Permitido</option>
+                    <option value="zona_cinzenta" ${catR === 'zona_cinzenta' ? 'selected' : ''}>Zona cinzenta (revisão humana)</option>
+                    <option value="restrito" ${catR === 'restrito' ? 'selected' : ''}>Restrito (análise prévia)</option>
+                    <option value="proibido" ${catR === 'proibido' ? 'selected' : ''}>Proibido (bloqueado)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>Preço mínimo (R$)</span>
+                  <input id="ed-pmin" type="number" step="0.01" min="0" value="${esc(pr.min ?? '')}" placeholder="49.90" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>Preço máximo (R$)</span>
+                  <input id="ed-pmax" type="number" step="0.01" min="0" value="${esc(pr.max ?? '')}" placeholder="399.90" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                  <span>Parcelamento máx. (x)</span>
+                  <input id="ed-parc" type="number" min="1" max="24" value="${esc(sr.parcelamento_max ?? '')}" placeholder="12" class="rounded-DEFAULT bg-cream-ground border border-border-subtle px-gutter-md py-gutter-xs text-body-sm text-ink-primary focus:ring-2 focus:ring-primary">
+                </label>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-gutter-md text-body-sm text-ink-primary pt-1">
+                <span class="text-label-sm text-ink-muted">Pagamentos:</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="ed-pag-cartao" type="checkbox" ${meiosSet.has('cartao') ? 'checked' : ''} class="rounded border-ink-subtle text-primary"><span>Cartão</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="ed-pag-pix" type="checkbox" ${meiosSet.has('pix') ? 'checked' : ''} class="rounded border-ink-subtle text-primary"><span>Pix</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="ed-pag-boleto" type="checkbox" ${meiosSet.has('boleto') ? 'checked' : ''} class="rounded border-ink-subtle text-primary"><span>Boleto</span></label>
+                <span class="text-label-sm text-ink-muted ml-2">Operação:</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="ed-marketplace" type="checkbox" ${sr.marketplace ? 'checked' : ''} class="rounded border-ink-subtle text-primary"><span>É marketplace</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="ed-lojas-fisicas" type="checkbox" ${sr.lojas_fisicas ? 'checked' : ''} class="rounded border-ink-subtle text-primary"><span>Lojas físicas</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="ed-planos" type="checkbox" ${sr.planos_clube ? 'checked' : ''} class="rounded border-ink-subtle text-primary"><span>Planos / assinatura</span></label>
+              </div>
+
+              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                <span>Adicionar mais informações / observações do analista</span>
+                <textarea id="ed-notas" rows="3" placeholder="Ex.: Vende também no Mercado Livre; CNPJ confirmado no rodapé da página de trocas; catálogo tem itens de terceiros." class="rounded-DEFAULT bg-cream-ground border border-border-subtle p-gutter-md text-body-sm text-ink-primary placeholder:text-ink-muted focus:ring-2 focus:ring-primary">${esc(model.notas_adicionais || '')}</textarea>
+              </label>
+
+              <label class="flex flex-col gap-1 text-label-sm text-ink-secondary">
+                <span>Colar texto extra de outra página do site (opcional — extrai CNPJ, preços e pagamentos automaticamente)</span>
+                <textarea id="ed-texto-extra" rows="2" placeholder="Cole aqui texto adicional de uma página de produto, rodapé ou política…" class="rounded-DEFAULT bg-cream-ground border border-border-subtle p-gutter-md text-body-sm text-ink-primary placeholder:text-ink-muted focus:ring-2 focus:ring-primary"></textarea>
+              </label>
+
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <p id="ed-lead-err" class="hidden text-body-sm text-risk-blocked"></p>
+                <button id="ed-lead-submit" type="submit" class="ml-auto rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-md hover:bg-ink-secondary transition-colors duration-state-change">
+                  Salvar alterações e recalcular
+                </button>
+              </div>
+            </form>
+          </details>
+        `;
+      })()}
+
       <!-- Rodapé: Limitações em linguagem simples + Expander Detalhes técnicos -->
       <footer class="rounded-lg bg-surface/90 text-ink-primary p-gutter-lg flex flex-col gap-gutter-md">
         <div>
@@ -1566,6 +1778,7 @@
               taxa_respondidas_pct: document.getElementById('ra-in-respondidas').value,
               voltaria_negocio_pct: document.getElementById('ra-in-voltaria').value,
               classificacao: document.getElementById('ra-in-classificacao').value,
+              texto_colado: document.getElementById('ra-in-texto')?.value || '',
             }),
           });
           const data = await resp.json();
@@ -1608,6 +1821,8 @@
               id: r.id,
               url_original: r.url_original,
               conteudo_manual: txt,
+              segmento: document.getElementById('manual-segmento')?.value || '',
+              categorias: document.getElementById('manual-categorias')?.value || '',
               usar_ia: document.getElementById('manual-use-ia').checked,
               usar_externas: document.getElementById('manual-use-ext').checked,
             }),
@@ -1615,16 +1830,82 @@
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.error || 'Falha na análise manual.');
           state.presentationCache.clear();
+          state.rankingPotencial = null;
+          state.ranking = null;
           state.results = data.results;
           state.summary = data.summary;
           state.selectedKey = itemKey(data.item);
-          showToast(`Análise manual concluída para ${displayStoreName(data.item)}.`, 'ok');
+          state.autoOpenEditKey = itemKey(data.item);
+          showToast(`Análise manual concluída para ${displayStoreName(data.item)}. Você pode editar ou adicionar mais dados abaixo.`, 'ok');
           renderCurrentView();
         } catch (err) {
           errEl.textContent = err.message || 'Erro ao analisar o conteúdo.';
           errEl.classList.remove('hidden');
           submitBtn.disabled = false;
           submitBtn.textContent = 'Analisar texto colado e atualizar fila';
+        }
+      });
+    }
+
+    // Bind edição manual do card já gerado
+    const editForm = document.getElementById('edit-lead-form');
+    if (editForm) {
+      editForm.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const errEl = document.getElementById('ed-lead-err');
+        const submitBtn = document.getElementById('ed-lead-submit');
+        errEl?.classList.add('hidden');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Salvando e recalculando…';
+        try {
+          const meios = [];
+          if (document.getElementById('ed-pag-cartao')?.checked) meios.push('cartao');
+          if (document.getElementById('ed-pag-pix')?.checked) meios.push('pix');
+          if (document.getElementById('ed-pag-boleto')?.checked) meios.push('boleto');
+
+          const payload = {
+            id: r.id,
+            url_original: r.url_original,
+            nome_loja: document.getElementById('ed-nome')?.value || '',
+            segmento: document.getElementById('ed-segmento')?.value || '',
+            categorias: document.getElementById('ed-categorias')?.value || '',
+            publico_alvo: document.getElementById('ed-publico')?.value || '',
+            plataforma: document.getElementById('ed-plataforma')?.value || '',
+            cnpj: document.getElementById('ed-cnpj')?.value || '',
+            categoria_risco: document.getElementById('ed-cat-risco')?.value || '',
+            preco_min: document.getElementById('ed-pmin')?.value || '',
+            preco_max: document.getElementById('ed-pmax')?.value || '',
+            parcelamento_max: document.getElementById('ed-parc')?.value || '',
+            meios_pagamento: meios,
+            marketplace: Boolean(document.getElementById('ed-marketplace')?.checked),
+            lojas_fisicas: Boolean(document.getElementById('ed-lojas-fisicas')?.checked),
+            tem_planos_ou_clube: Boolean(document.getElementById('ed-planos')?.checked),
+            notas_adicionais: document.getElementById('ed-notas')?.value || '',
+            texto_extra_site: document.getElementById('ed-texto-extra')?.value || '',
+          };
+
+          const resp = await fetch('/api/lead/editar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || 'Erro ao salvar alterações.');
+          state.presentationCache.clear();
+          state.rankingPotencial = null;
+          state.ranking = null;
+          state.results = data.results;
+          state.summary = data.summary;
+          state.selectedKey = itemKey(data.item);
+          showToast(`Informações salvas e notas recalculadas para ${displayStoreName(data.item)}.`, 'ok');
+          renderCurrentView();
+        } catch (err) {
+          if (errEl) {
+            errEl.textContent = err.message || 'Erro ao salvar alterações.';
+            errEl.classList.remove('hidden');
+          }
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Salvar alterações e recalcular';
         }
       });
     }
@@ -1809,16 +2090,19 @@
             ${url
               ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center text-body-sm text-ink-secondary underline underline-offset-4 hover:text-ink-primary break-all">${esc(dom)} ↗</a>`
               : `<span class="text-body-sm text-ink-secondary break-all">${esc(dom)}</span>`}
+            <div class="mt-gutter-md flex items-baseline gap-gutter-xs">
+              <span class="font-display text-display-lg text-ink-primary tabular-nums leading-none">${esc(pot)}</span>
+              <span class="text-label-sm text-ink-secondary">potencial</span>
+            </div>
           </div>
-          <footer class="flex items-end justify-between gap-gutter-sm">
+          <footer class="flex items-center justify-between gap-gutter-sm">
             <span class="inline-flex items-center gap-gutter-xs rounded-full bg-surface/80 text-ink-primary px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums whitespace-nowrap">
               <span class="w-2 h-2 rounded-full ${rm.dot}" aria-hidden="true"></span>
               <span>${esc(risText)}</span>
             </span>
-            <div class="flex flex-col items-end">
-              <span class="font-display text-display-lg text-ink-primary tabular-nums">${esc(pot)}</span>
-              <span class="text-label-sm text-ink-secondary">potencial</span>
-            </div>
+            <button type="button" data-open-store="${esc(key)}" aria-label="Abrir análise completa de ${esc(ld.nome_loja)}" class="w-10 h-10 rounded-full bg-primary text-on-primary inline-flex items-center justify-center shrink-0 hover:bg-ink-secondary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            </button>
           </footer>
         </article>
       `;
@@ -2214,9 +2498,13 @@
     const c = state.config;
     const badge = document.getElementById('cfg-api-badge');
     if (badge) {
-      badge.innerHTML = c.api_key_configured
-        ? `<span class="w-2 h-2 rounded-full bg-risk-low" aria-hidden="true"></span><span class="text-ink-primary">Chave configurada</span>`
-        : `<span class="w-2 h-2 rounded-full bg-risk-review" aria-hidden="true"></span><span class="text-ink-secondary">Sem chave no .env</span>`;
+      if (c.modo_sem_ia) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-risk-low" aria-hidden="true"></span><span class="text-ink-primary">Modo sem API key (determinístico)</span>`;
+      } else if (c.api_key_configured) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-risk-low" aria-hidden="true"></span><span class="text-ink-primary">Chave configurada</span>`;
+      } else {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-risk-review" aria-hidden="true"></span><span class="text-ink-secondary">Sem chave no .env — rodando sem IA</span>`;
+      }
     }
     const elProv = document.getElementById('cfg-provider');
     if (elProv) elProv.textContent = c.llm_provider || '—';
@@ -2254,6 +2542,9 @@
       state.defaultCsv = data.default_csv || state.defaultCsv;
       state.job = data.job || state.job;
       state.config = data.config || state.config;
+      if (typeof state.config.usar_ia_default === 'boolean') {
+        state.settings.usar_ia = state.config.usar_ia_default;
+      }
 
       if (state.job.active && state.job.job_id) {
         connectJobStream(state.job.job_id);
@@ -2665,6 +2956,28 @@
     document.getElementById('cancel-job-btn')?.addEventListener('click', cancelCurrentJob);
     document.getElementById('live-banner-cancel')?.addEventListener('click', cancelCurrentJob);
 
+    // Resumo clicável (filtrar categorias diretamente na aba Análise)
+    document.querySelectorAll('[data-summary-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const group = btn.getAttribute('data-summary-filter') || 'all';
+        if (state.filterStatusGroup === group) {
+          state.filterStatusGroup = 'all';
+        } else {
+          state.filterStatusGroup = group;
+          state.filterSquad = 'all';
+        }
+        if (state.view !== 'analise' && state.view !== 'tabela') {
+          setView('analise', { forceCards: true });
+        } else {
+          renderCurrentView();
+        }
+      });
+    });
+    document.getElementById('summary-filter-clear')?.addEventListener('click', () => {
+      state.filterStatusGroup = 'all';
+      renderCurrentView();
+    });
+
     // Table exports
     document.getElementById('export-csv-btn')?.addEventListener('click', () => triggerDownload('csv', true));
     document.getElementById('export-xlsx-btn')?.addEventListener('click', () => triggerDownload('xlsx', true));
@@ -2700,6 +3013,8 @@
         state.summary = data.summary || state.summary;
         state.job = data.job || state.job;
         state.selectedKey = null;
+        state.filterSquad = 'all';
+        state.filterStatusGroup = 'all';
         state.rankingPotencial = null;
         state.ranking = null;
         showToast('Análises limpas. Pronto para uma nova entrada.', 'ok');

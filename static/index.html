@@ -702,40 +702,51 @@
         <section class="bg-surface rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
           <div class="flex items-baseline justify-between gap-gutter-sm">
             <h2 class="font-headline text-headline-sm text-ink-primary">Resumo</h2>
-            <span id="summary-total-label" class="text-label-sm text-ink-muted tabular-nums">0 lojas</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button id="summary-filter-clear" type="button" class="hidden text-label-sm font-medium text-ink-primary underline underline-offset-4 hover:opacity-80">Ver todas</button>
+              <span id="summary-total-label" class="text-label-sm text-ink-muted tabular-nums">0 lojas</span>
+            </div>
           </div>
 
           <!-- Barra horizontal empilhada -->
           <div id="summary-bar" class="flex items-center gap-gutter-xs h-2.5 w-full" role="img" aria-label="Distribuição do lote"></div>
 
-          <ul class="divide-y divide-border-subtle text-body-sm">
-            <li class="py-gutter-sm flex items-center justify-between">
-              <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
-                <span class="w-2 h-2 rounded-full bg-risk-low" aria-hidden="true"></span>
-                <span>Prontas para prospecção</span>
-              </span>
-              <span id="summary-prontas" class="font-semibold tabular-nums text-ink-primary">0</span>
+          <ul class="divide-y divide-border-subtle text-body-sm" aria-label="Filtrar lojas por categoria do resumo">
+            <li class="py-1 first:pt-0">
+              <button type="button" data-summary-filter="prontas" aria-pressed="false" class="summary-filter-btn w-full px-2 py-1.5 rounded-DEFAULT flex items-center justify-between gap-gutter-sm text-left transition-colors duration-state-change hover:bg-cream-ground cursor-pointer">
+                <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
+                  <span class="w-2 h-2 rounded-full bg-risk-low shrink-0" aria-hidden="true"></span>
+                  <span>Prontas para prospecção</span>
+                </span>
+                <span id="summary-prontas" class="font-semibold tabular-nums text-ink-primary">0</span>
+              </button>
             </li>
-            <li class="py-gutter-sm flex items-center justify-between">
-              <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
-                <span class="w-2 h-2 rounded-full bg-risk-review" aria-hidden="true"></span>
-                <span>Revisão humana</span>
-              </span>
-              <span id="summary-revisao" class="font-semibold tabular-nums text-ink-primary">0</span>
+            <li class="py-1">
+              <button type="button" data-summary-filter="revisao_humana" aria-pressed="false" class="summary-filter-btn w-full px-2 py-1.5 rounded-DEFAULT flex items-center justify-between gap-gutter-sm text-left transition-colors duration-state-change hover:bg-cream-ground cursor-pointer">
+                <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
+                  <span class="w-2 h-2 rounded-full bg-risk-review shrink-0" aria-hidden="true"></span>
+                  <span>Revisão humana</span>
+                </span>
+                <span id="summary-revisao" class="font-semibold tabular-nums text-ink-primary">0</span>
+              </button>
             </li>
-            <li class="py-gutter-sm flex items-center justify-between">
-              <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
-                <span class="w-2 h-2 rounded-full bg-risk-blocked" aria-hidden="true"></span>
-                <span>Bloqueadas</span>
-              </span>
-              <span id="summary-bloqueadas" class="font-semibold tabular-nums text-ink-primary">0</span>
+            <li class="py-1">
+              <button type="button" data-summary-filter="bloqueadas" aria-pressed="false" class="summary-filter-btn w-full px-2 py-1.5 rounded-DEFAULT flex items-center justify-between gap-gutter-sm text-left transition-colors duration-state-change hover:bg-cream-ground cursor-pointer">
+                <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
+                  <span class="w-2 h-2 rounded-full bg-risk-blocked shrink-0" aria-hidden="true"></span>
+                  <span>Bloqueadas</span>
+                </span>
+                <span id="summary-bloqueadas" class="font-semibold tabular-nums text-ink-primary">0</span>
+              </button>
             </li>
-            <li class="pt-gutter-sm flex items-center justify-between">
-              <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
-                <span class="w-2 h-2 rounded-full bg-risk-unknown" aria-hidden="true"></span>
-                <span>Não analisáveis</span>
-              </span>
-              <span id="summary-nao-analisaveis" class="font-semibold tabular-nums text-ink-primary">0</span>
+            <li class="pt-1">
+              <button type="button" data-summary-filter="nao_analisaveis" aria-pressed="false" class="summary-filter-btn w-full px-2 py-1.5 rounded-DEFAULT flex items-center justify-between gap-gutter-sm text-left transition-colors duration-state-change hover:bg-cream-ground cursor-pointer">
+                <span class="inline-flex items-center gap-gutter-sm text-ink-primary">
+                  <span class="w-2 h-2 rounded-full bg-risk-unknown shrink-0" aria-hidden="true"></span>
+                  <span>Não analisáveis</span>
+                </span>
+                <span id="summary-nao-analisaveis" class="font-semibold tabular-nums text-ink-primary">0</span>
+              </button>
             </li>
           </ul>
         </section>

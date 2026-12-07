@@ -30,7 +30,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib import robotparser
-from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
+from urllib.parse import parse_qsl, quote_plus, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 import tldextract
@@ -1035,7 +1035,7 @@ def combinar_sinais(lista):
 # 5. Fontes externas públicas (Etapa B: BrasilAPI/CNPJá, RDAP/Wayback, Procon-SP, Safe Browsing)
 # ---------------------------------------------------------------------------
 
-PASTA_CACHE = Path(__file__).parent / "cache"
+PASTA_CACHE = Path(__file__).resolve().parent.parent / "cache"
 _cache_lock = threading.Lock()
 _procon_mem = None
 _procon_lock = threading.Lock()
@@ -1494,10 +1494,24 @@ def _consultar_reclame_aqui(slug_site, dominio, titulo, cnpj_dados):
         _cache_salvar(f"ra_{slug}", dados)
         cache = dados
 
+    termo_ra = (
+        str((cnpj_dados or {}).get("nome_fantasia") or "").strip()
+        or re.split(r"\s*[-|–—:]\s*", str(titulo or "").strip())[0].strip()
+        or (_tld(dominio or "").domain if dominio else slug)
+        or slug
+    )
+    url_busca_ra = f"https://www.reclameaqui.com.br/busca/?q={quote_plus(termo_ra)}"
+    url_google_ra = f"https://www.google.com/search?q={quote_plus(f'site:reclameaqui.com.br/empresa {termo_ra}')}"
+    # Só usa a URL direta /empresa/{slug}/ quando veio confirmada no HTML do site ou quando a coleta retornou HTTP 200.
+    url_principal_ra = url_ra if (slug_site or cache.get("ok")) else url_busca_ra
+
     valor = {
         "status_coleta": cache.get("status_coleta", "fonte_indisponivel"),
         "slug": slug,
-        "url": url_ra,
+        "url": url_principal_ra,
+        "url_direta": url_ra,
+        "url_busca": url_busca_ra,
+        "url_google": url_google_ra,
         "selo_no_site": bool(slug_site),
         "classificacao": cache.get("classificacao", "desconhecido"),
         "nota_geral": cache.get("nota_geral"),
@@ -1712,6 +1726,129 @@ def _consultar_consumidor_gov(dominio, titulo, cnpj_dados):
     return {"valor": valor, "evidencias": [ev], "_fonte": "Consumidor.gov.br"}, None
 
 
+def _consultar_contexto_publico(dominio, titulo, cnpj_dados):
+    """
+    Consulta APIs abertas e oficiais (Wikipedia PT MediaWiki API e DuckDuckGo Instant Answer API)
+    para obter contexto básico da marca (o que vende e se opera como marketplace), útil inclusive
+    quando o site está bloqueado (HTTP 403) ou tem pouco texto visível.
+    Com cache em disco em cache/webctx_{dominio}.json. Nunca contorna bloqueios.
+    """
+    if not dominio:
+        return None, None
+    chave = f"webctx_{re.sub(r'[^a-z0-9._-]', '_', dominio.lower())}"
+    cache = _cache_ler(chave)
+    if cache is None:
+        raiz = _norm_ascii(_tld(dominio).domain)
+        raiz_limpa = re.sub(r"^(lojas|loja|use)|(?:store|shop|oficial|brasil)$", "", raiz)
+        fant = str((cnpj_dados or {}).get("nome_fantasia") or "").strip()
+        t_marca = re.split(r"\s*[-|–—:]\s*", str(titulo or "").strip())[0].strip()
+        termo = fant if (3 <= len(fant) <= 35) else (t_marca if (3 <= len(t_marca) <= 35) else (raiz_limpa or raiz))
+        dados = {"ok": False}
+
+        def _eh_mesma_marca(texto_alvo, titulo_artigo=""):
+            norm_a = re.sub(r"[^a-z0-9]", "", _norm_ascii(titulo_artigo))
+            norm_t = _norm_ascii(texto_alvo)
+            raiz_c = re.sub(r"[^a-z0-9]", "", raiz)
+            rl_c = re.sub(r"[^a-z0-9]", "", raiz_limpa)
+            # Exige correspondência com o nome da marca E contexto de varejo/empresa/site
+            bate_nome = bool(
+                (len(raiz_c) >= 4 and (raiz_c in norm_a or raiz_c in re.sub(r"[^a-z0-9]", "", norm_t)))
+                or (len(rl_c) >= 4 and rl_c == norm_a)
+            )
+            contexto_varejo = any(
+                k in norm_t for k in (
+                    "e-commerce", "comercio eletronico", "loja virtual", "varej",
+                    "marketplace", "empresa brasileira", "rede brasileira", "rede de lojas",
+                    "marca brasileira", "farmacia", "drogaria", "cosmetico", "moda", "calcado",
+                )
+            )
+            return bate_nome and contexto_varejo
+
+        # 1. Wikipedia PT (MediaWiki API oficial)
+        if termo and len(termo) >= 3:
+            try:
+                sess = _obter_sessao()
+                r = sess.get(
+                    "https://pt.wikipedia.org/w/api.php",
+                    params={"action": "query", "list": "search", "srsearch": termo, "format": "json", "srlimit": 2},
+                    timeout=min(HTTP_TIMEOUT, 5),
+                )
+                if r.status_code == 200:
+                    hits = (r.json().get("query") or {}).get("search") or []
+                    for h in hits:
+                        page_title = str(h.get("title") or "").strip()
+                        if not page_title:
+                            continue
+                        r2 = sess.get(
+                            f"https://pt.wikipedia.org/api/rest_v1/page/summary/{quote_plus(page_title)}",
+                            timeout=min(HTTP_TIMEOUT, 5),
+                        )
+                        if r2.status_code == 200:
+                            j2 = r2.json()
+                            extract = str(j2.get("extract") or "").strip()
+                            if extract and _eh_mesma_marca(extract, page_title):
+                                low_ex = _norm_ascii(extract)
+                                eh_mp = any(k in low_ex for k in ("marketplace", "multivendedor", "vendedores parceiros"))
+                                url_wiki = ((j2.get("content_urls") or {}).get("desktop") or {}).get("page") or f"https://pt.wikipedia.org/wiki/{quote_plus(page_title)}"
+                                dados = {
+                                    "ok": True,
+                                    "fonte": "Wikipedia",
+                                    "titulo": page_title,
+                                    "resumo": extract[:280],
+                                    "eh_marketplace": eh_mp,
+                                    "url": url_wiki,
+                                }
+                                break
+            except Exception:
+                pass
+
+        # 2. Fallback: DuckDuckGo Instant Answer JSON API
+        if not dados.get("ok") and termo and len(termo) >= 3:
+            try:
+                r_ddg = _obter_sessao().get(
+                    "https://api.duckduckgo.com/",
+                    params={"q": termo, "format": "json", "no_html": 1, "skip_disambig": 1},
+                    timeout=min(HTTP_TIMEOUT, 5),
+                )
+                if r_ddg.status_code == 200:
+                    jd = r_ddg.json()
+                    abs_txt = str(jd.get("AbstractText") or "").strip()
+                    abs_url = str(jd.get("AbstractURL") or "").strip()
+                    heading = str(jd.get("Heading") or "").strip()
+                    if abs_txt and _eh_mesma_marca(abs_txt, heading):
+                        low_ex = _norm_ascii(abs_txt)
+                        eh_mp = any(k in low_ex for k in ("marketplace", "multivendedor", "vendedores parceiros"))
+                        dados = {
+                            "ok": True,
+                            "fonte": jd.get("AbstractSource") or "DuckDuckGo",
+                            "titulo": heading or termo,
+                            "resumo": abs_txt[:280],
+                            "eh_marketplace": eh_mp,
+                            "url": abs_url or f"https://duckduckgo.com/?q={quote_plus(termo)}",
+                        }
+            except Exception:
+                pass
+
+        _cache_salvar(chave, dados)
+        cache = dados
+
+    if not cache.get("ok"):
+        return None, None
+
+    ev = evidencia(cache["url"], cache["resumo"][:200], fonte=cache["fonte"])
+    return {
+        "valor": {
+            "fonte": cache["fonte"],
+            "titulo": cache["titulo"],
+            "resumo": cache["resumo"],
+            "eh_marketplace": bool(cache.get("eh_marketplace")),
+            "url": cache["url"],
+        },
+        "evidencias": [ev],
+        "_fonte": cache["fonte"],
+    }, None
+
+
 def consultar_fontes_externas(info, s):
     """
     Consulta BrasilAPI/CNPJá, RDAP/Wayback, Procon-SP, Reclame Aqui, Consumidor.gov.br e Safe Browsing.
@@ -1744,9 +1881,10 @@ def consultar_fontes_externas(info, s):
             elif err_cnpj:
                 limitacoes.append(f"Consulta de CNPJ ({cnpj}): {err_cnpj}")
 
-        # Reclame Aqui e Consumidor.gov.br em paralelo (usando cnpj_dados_val já pronto)
+        # Reclame Aqui, Consumidor.gov.br e contexto público (Wikipedia/DDG) em paralelo
         fut_ra = pool.submit(_consultar_reclame_aqui, slug_site, dominio, titulo, cnpj_dados_val)
         fut_cg = pool.submit(_consultar_consumidor_gov, dominio, titulo, cnpj_dados_val)
+        fut_web = pool.submit(_consultar_contexto_publico, dominio, titulo, cnpj_dados_val)
 
         res_idade, err_idade = fut_idade.result()
         if res_idade:
@@ -1810,6 +1948,12 @@ def consultar_fontes_externas(info, s):
                                 "fonte": fonte_sb, "url": url_norm, "trecho": res_sb["evidencias"][0]["trecho"]})
         elif err_sb:
             limitacoes.append(err_sb)
+
+        res_web, _ = fut_web.result()
+        if res_web:
+            fonte_w = res_web.pop("_fonte")
+            externos["contexto_web"] = res_web
+            fontes.append(fonte_w)
 
     return externos, sorted(set(fontes)), limitacoes, alertas
 

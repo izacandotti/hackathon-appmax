@@ -20,22 +20,103 @@ import threading
 import time
 from pathlib import Path
 
+import requests
 from dotenv import load_dotenv
 
 from scraper import agora
 
-load_dotenv()
+PASTA_SRC = Path(__file__).resolve().parent
+PASTA_RAIZ = PASTA_SRC.parent
+load_dotenv(PASTA_RAIZ / ".env")
 
-PASTA = Path(__file__).parent
-ARQUIVO_PROMPT = PASTA / "prompts" / "extracao.md"
+ARQUIVO_PROMPT = PASTA_SRC / "prompts" / "extracao.md"
 
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic").strip().lower()
-LLM_MODEL = os.getenv("LLM_MODEL", "claude-sonnet-5-5").strip()
+_MODELOS_PADRAO = {
+    "anthropic": "claude-sonnet-5-5",
+    "openai": "gpt-4o-mini",
+    "google": "gemini-2.5-flash",
+}
+
+_PLACEHOLDER_PREFIXES = ("sua-chave", "your-api-key", "changeme", "placeholder", "xxxx")
+
+
+def _chave_valida(valor: str) -> bool:
+    chave = (valor or "").strip()
+    if not chave or len(chave) < 12:
+        return False
+    low = chave.lower()
+    if any(low.startswith(p) for p in _PLACEHOLDER_PREFIXES) or low in ("sk-ant-...", "sk-...", "aiza..."):
+        return False
+    return True
+
+
+def _chave_google() -> str:
+    return (os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip())
+
+
+def modo_sem_ia() -> bool:
+    """Retorna True quando o ambiente força execução 100% sem API key de LLM."""
+    flag = os.getenv("MODO_SEM_IA", "").strip().lower()
+    if flag in ("1", "true", "sim", "yes", "on"):
+        return True
+    prov = os.getenv("LLM_PROVIDER", "").strip().lower()
+    return prov in ("none", "off", "desligada", "sem_ia")
+
+
+def provider_ativo() -> str:
+    """Resolve o provedor ativo: google (Gemini), openai ou anthropic (com autodetecção se omitido)."""
+    prov = os.getenv("LLM_PROVIDER", "").strip().lower()
+    if prov in ("google", "gemini", "google-ai-studio", "aistudio"):
+        return "google"
+    if prov == "openai":
+        return "openai"
+    if prov == "anthropic":
+        return "anthropic"
+    # Autodetecção conveniente quando LLM_PROVIDER não foi definido explicitamente
+    if _chave_valida(os.getenv("ANTHROPIC_API_KEY", "")):
+        return "anthropic"
+    if _chave_valida(_chave_google()):
+        return "google"
+    if _chave_valida(os.getenv("OPENAI_API_KEY", "")):
+        return "openai"
+    return "anthropic"
+
+
+def modelo_ativo() -> str:
+    """Retorna o modelo ativo para o provedor escolhido."""
+    prov = provider_ativo()
+    mod = os.getenv("LLM_MODEL", "").strip()
+    if not mod:
+        return _MODELOS_PADRAO.get(prov, "claude-sonnet-5-5")
+    # Evita enviar nome de modelo Claude para Google/OpenAI se o usuário só trocou LLM_PROVIDER
+    if prov == "google" and mod.lower().startswith(("claude", "gpt-")):
+        return _MODELOS_PADRAO["google"]
+    if prov == "openai" and mod.lower().startswith(("claude", "gemini")):
+        return _MODELOS_PADRAO["openai"]
+    if prov == "anthropic" and mod.lower().startswith(("gemini", "gpt-")):
+        return _MODELOS_PADRAO["anthropic"]
+    return mod
+
+
+LLM_PROVIDER = provider_ativo()
+LLM_MODEL = modelo_ativo()
 LLM_EFFORT = os.getenv("LLM_EFFORT", "low").strip()
+
+
+def api_key_configurada() -> bool:
+    """Verifica se há chave de API configurada (e não placeholder) e o modo sem IA está desligado."""
+    if modo_sem_ia():
+        return False
+    prov = provider_ativo()
+    if prov == "google":
+        return _chave_valida(_chave_google())
+    if prov == "openai":
+        return _chave_valida(os.getenv("OPENAI_API_KEY", ""))
+    return _chave_valida(os.getenv("ANTHROPIC_API_KEY", ""))
 
 # Limita quantas chamadas de IA rodam ao mesmo tempo (o lote usa várias threads).
 SEMAFORO_IA = threading.Semaphore(int(os.getenv("MAX_IA_SIMULTANEAS", "4")))
-PASTA_CACHE_IA = PASTA / "cache"
+PASTA_CACHE_IA = PASTA_RAIZ / "cache"
 _cache_ia_lock = threading.Lock()
 
 # Campos que são listas de itens com evidência própria.
@@ -97,7 +178,7 @@ def _chamar_anthropic(mensagens):
         # Obs.: os modelos Claude atuais recusam "temperature" (erro 400).
         # A repetibilidade vem do prompt fixo, do effort baixo e da validação dos trechos.
         kwargs = dict(
-            model=LLM_MODEL,
+            model=modelo_ativo(),
             max_tokens=16000,
             system=SYSTEM_PROMPT,
             messages=mensagens,
@@ -127,7 +208,7 @@ def _chamar_openai(mensagens):
     cliente = openai.OpenAI(max_retries=0)
     try:
         resp = cliente.chat.completions.create(
-            model=LLM_MODEL, temperature=0,
+            model=modelo_ativo(), temperature=0,
             messages=[{"role": "system", "content": SYSTEM_PROMPT}] + mensagens)
     except openai.RateLimitError:
         raise ErroIA("limite de requisições da IA (429)", temporario=True)
@@ -138,9 +219,76 @@ def _chamar_openai(mensagens):
     return resp.choices[0].message.content or ""
 
 
+def _chamar_google(mensagens):
+    """Chama a API REST oficial do Google Gemini (Google AI Studio) via requests, sem dependências extras."""
+    chave = _chave_google()
+    if not chave:
+        raise ErroIA("sem chave GEMINI_API_KEY (ou GOOGLE_API_KEY) no .env")
+    mod = modelo_ativo()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent"
+    contents = []
+    for m in mensagens:
+        role = "model" if m.get("role") == "assistant" else "user"
+        contents.append({"role": role, "parts": [{"text": str(m.get("content") or "")}]})
+    payload = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": contents,
+        "generationConfig": {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+            "maxOutputTokens": 8192,
+        },
+    }
+    try:
+        resp = requests.post(
+            url,
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": chave,
+            },
+            json=payload,
+            timeout=45,
+        )
+    except requests.RequestException:
+        raise ErroIA("falha de conexão com a API Google Gemini", temporario=True)
+
+    if resp.status_code == 429:
+        raise ErroIA("limite de requisições do Google Gemini (429)", temporario=True)
+    if resp.status_code >= 500:
+        raise ErroIA(f"erro da API Google Gemini (HTTP {resp.status_code})", temporario=True)
+    if resp.status_code >= 400:
+        detalhe = ""
+        try:
+            detalhe = resp.json().get("error", {}).get("message", "")
+        except Exception:
+            detalhe = resp.text[:160]
+        raise ErroIA(f"erro da API Google Gemini (HTTP {resp.status_code}: {detalhe})")
+
+    try:
+        body = resp.json()
+    except ValueError:
+        raise ErroIA("resposta inválida (não-JSON) da API Google Gemini")
+
+    cands = body.get("candidates") or []
+    if not cands:
+        motivo_blq = (body.get("promptFeedback") or {}).get("blockReason")
+        raise ErroIA(f"Google Gemini não retornou resposta ({motivo_blq or 'sem candidatos'})")
+    cand0 = cands[0]
+    if cand0.get("finishReason") in ("SAFETY", "PROHIBITED_CONTENT", "RECITATION"):
+        raise ErroIA(f"Google Gemini recusou a solicitação ({cand0.get('finishReason')})")
+    parts = (cand0.get("content") or {}).get("parts") or []
+    return "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict))
+
+
 def chamar_ia(mensagens):
     """Chama o provedor com backoff curto: até 2 novas tentativas para 429/5xx."""
-    funcao = _chamar_openai if LLM_PROVIDER == "openai" else _chamar_anthropic
+    prov = provider_ativo()
+    if prov == "google":
+        funcao = _chamar_google
+    elif prov == "openai":
+        funcao = _chamar_openai
+    else:
+        funcao = _chamar_anthropic
     espera = 2
     for tentativa in range(3):
         try:
@@ -239,16 +387,22 @@ def extract_signals(url, paginas_texto, sinais_det):
      dados: {...validados...}, descartados: [...], alertas_injecao: [...]}
     Nunca lança exceção.
     """
-    saida = {"status_ia": "falha", "motivo": "", "modelo": f"{LLM_PROVIDER}:{LLM_MODEL}",
+    prov_atual = provider_ativo()
+    mod_atual = modelo_ativo()
+    saida = {"status_ia": "falha", "motivo": "", "modelo": f"{prov_atual}:{mod_atual}",
              "versao_prompt": VERSAO_PROMPT, "data": agora(), "dados": {},
              "descartados": [], "alertas_injecao": []}
+    if modo_sem_ia():
+        saida["status_ia"] = "desligada"
+        saida["motivo"] = "Modo sem IA ativado (MODO_SEM_IA=1)"
+        return saida
     if not paginas_texto:
         saida["motivo"] = "sem texto coletado para enviar à IA"
         return saida
 
     conteudo_msg = montar_mensagem(url, paginas_texto, sinais_det)
     chave_cache = hashlib.sha256(
-        f"{LLM_PROVIDER}|{LLM_MODEL}|{LLM_EFFORT}|{VERSAO_PROMPT}|{url}".encode("utf-8")
+        f"{prov_atual}|{mod_atual}|{LLM_EFFORT}|{VERSAO_PROMPT}|{url}".encode("utf-8")
     ).hexdigest()[:20]
     arq_cache = PASTA_CACHE_IA / f"ia_{chave_cache}.json"
     with _cache_ia_lock:
@@ -315,12 +469,15 @@ def confirmar_politica_catalogo(url_pagina, texto_pagina, candidato):
         "url": url_pagina or candidato.get("url") or "",
         "motivo": "",
     }
+    if modo_sem_ia():
+        saida["motivo"] = "Modo sem IA ativado (MODO_SEM_IA=1)"
+        return saida
     if not texto_pagina or len(texto_pagina.strip()) < 40:
         saida["motivo"] = "página de confirmação sem texto útil"
         return saida
 
     chave = hashlib.sha256(
-        f"{LLM_PROVIDER}|{LLM_MODEL}|{LLM_EFFORT}|polcat-v1|{url_pagina}|{candidato.get('id')}".encode("utf-8")
+        f"{provider_ativo()}|{modelo_ativo()}|{LLM_EFFORT}|polcat-v1|{url_pagina}|{candidato.get('id')}".encode("utf-8")
     ).hexdigest()[:20]
     arq_cache = PASTA_CACHE_IA / f"ia_pol_{chave}.json"
     with _cache_ia_lock:

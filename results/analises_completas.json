@@ -29749,6 +29749,680 @@
     "politica_cobertura": {}
   },
   {
+    "id": "101",
+    "url_original": "liquidz.com.br",
+    "url_normalizada": "https://www.liquidz.com.br/",
+    "status": "ok",
+    "motivo_erro": "",
+    "segmento": "Hidratação e nutrição esportiva: repositor de eletrólitos em sachê (marca própria, DTC)",
+    "potencial": 68,
+    "risco": 41,
+    "cobertura": 0.88,
+    "confianca": "alta",
+    "nivel_risco": "revisao_humana",
+    "politica_achados": "suplementos_nutraceuticos: Revisão humana: suplementos, nutracêuticos e chás com alegação de saúde (referência internacional; para lojas brasileiras, tratado como zona cinzenta).",
+    "politica_evidencias": "\"LIQUIDZ é um suplemento de eletrólitos feito para potencializar sua hidratação diária.\" (https://www.liquidz.com.br/)",
+    "politica_cobertura": {
+      "fontes": [
+        "home",
+        "menu",
+        "sitemap"
+      ],
+      "home_paginas": 2,
+      "menu_links": 55,
+      "sitemap_status": "ok",
+      "sitemap_arquivos": 5,
+      "sitemap_total_sub_sitemaps": 6,
+      "sitemap_urls": 58,
+      "parcial": false,
+      "motivo_sitemap": "",
+      "texto": "Política verificada em: home, menu e sitemap (58 URLs)",
+      "resumo_curto": "home, menu e sitemap (58 URLs)"
+    },
+    "squad": "Growth",
+    "justificativa_squad": "Entre dois squads: Enterprise e Growth (1 sinal enterprise a menos que o necessário). Regra 3 (Growth, ≥2 sinais): plataforma profissional: Shopify — \"marcador no HTML: …y.shopJsCdnBaseUrl = \"https://cdn.shopify.com/shopifycloud/sh\" [site: https://www.liquidz.com.br/]; redes sociais linkadas: facebook, instagram, linkedin, tiktok, youtube — \"link: https://www.instagram.com/liquidz_br\" [site: https://www.liquidz.com.br/]; domínio com 32 meses — \"captura mais antiga no Wayback Machine: 2024-03-24 (RDAP indisponível) (~32 mese\" [Wayback Machine: https://web.archive.org/cdx/search/cdx?url=liquidz.com.br&output=json&fl=timestamp&limit=1]. Sinais enterprise: porte CNPJ 'DEMAIS' — \"LIQUIDZ COMERCIO DE PRODUTOS NATURAIS LTDA (fantasia: -) | Situação: ATIVA | Por\" [BrasilAPI CNPJ: https://brasilapi.com.br/api/cnpj/v1/52263692000164].",
+    "produtos_ordenados": [
+      {
+        "produto": "Pagamentos (cartão, Pix e boleto)",
+        "id": "pagamentos",
+        "pontos": 4,
+        "sinais": [
+          "vende_online (+3): \"Pular para o conteúdo O carrinho está vazio Voltar à loja Tem uma conta? Faça login para f\" [site: https://www.liquidz.com.br/]",
+          "plataforma_integravel (+1): \"marcador no HTML: …y.shopJsCdnBaseUrl = \"https://cdn.shopify.com/shopifycloud/shop-js\"; Sh\" [site: https://www.liquidz.com.br/]"
+        ],
+        "limitacao": "Não sabemos o processador atual nem as taxas."
+      },
+      {
+        "produto": "Assinaturas",
+        "id": "assinaturas",
+        "pontos": 3,
+        "sinais": [
+          "tem_planos_ou_clube (+3): \"Caso você seja um assinante do LIQUIDZ Elite, nosso programa de assinatura mensal, basta a\" [site (extraído pela IA): https://www.liquidz.com.br/]"
+        ],
+        "limitacao": "Recorrência potencial não é recorrência atual."
+      },
+      {
+        "produto": "Antifraude com IA",
+        "id": "antifraude",
+        "pontos": 2,
+        "sinais": [
+          "aceita_cartao (+2): \"e por qualquer motivo, após o efetivo pagamento por meio do cartão de crédito e/ou débito \" [site: https://www.liquidz.com.br/policies/terms-of-service]"
+        ],
+        "limitacao": "Não conhecemos a taxa real de fraude."
+      },
+      {
+        "produto": "Recuperação de carrinho abandonado",
+        "id": "recuperacao_carrinho",
+        "pontos": 2,
+        "sinais": [
+          "tem_carrinho (+2): \"Pular para o conteúdo O carrinho está vazio Voltar à loja Tem uma conta? Faça login para f\" [site: https://www.liquidz.com.br/]"
+        ],
+        "limitacao": "Não conhecemos a taxa de abandono real."
+      },
+      {
+        "produto": "Recuperação de negados no cartão",
+        "id": "recuperacao_negados",
+        "pontos": 2,
+        "sinais": [
+          "aceita_cartao (+2): \"e por qualquer motivo, após o efetivo pagamento por meio do cartão de crédito e/ou débito \" [site: https://www.liquidz.com.br/policies/terms-of-service]"
+        ],
+        "limitacao": "Não conhecemos a taxa de recusa."
+      },
+      {
+        "produto": "Recuperação de chargeback",
+        "id": "recuperacao_chargeback",
+        "pontos": 2,
+        "sinais": [
+          "aceita_cartao (+1): \"e por qualquer motivo, após o efetivo pagamento por meio do cartão de crédito e/ou débito \" [site: https://www.liquidz.com.br/policies/terms-of-service]",
+          "produto_fisico_entregue (+1): \"Após o pedido sair do nosso armazém, um e-mail com o link de rastreio é enviado automatica\" [site (extraído pela IA): https://www.liquidz.com.br/]"
+        ],
+        "limitacao": "Não conhecemos o volume de chargebacks."
+      },
+      {
+        "produto": "Store Credits (cashback)",
+        "id": "store_credits",
+        "pontos": 1,
+        "sinais": [
+          "ticket_baixo_medio (+1): \"ua hidratação diária. Laranja R$ 104,90 Comprar Novo Sabor Limonada T\" [site: https://www.liquidz.com.br/]"
+        ],
+        "limitacao": "Não conhecemos a taxa de recompra."
+      },
+      {
+        "produto": "Compra Protegida",
+        "id": "compra_protegida",
+        "pontos": 1,
+        "sinais": [
+          "produto_fisico_entregue (+1): \"Após o pedido sair do nosso armazém, um e-mail com o link de rastreio é enviado automatica\" [site (extraído pela IA): https://www.liquidz.com.br/]"
+        ],
+        "limitacao": "Requisitos de elegibilidade não estão no kit: não prometer."
+      }
+    ],
+    "pontos_suporte": [
+      {
+        "ponto": "Integração com Shopify (usar app/plugin da plataforma)",
+        "tipo": "fato",
+        "evidencia": "\"marcador no HTML: …y.shopJsCdnBaseUrl = \"https://cdn.shopify.com/shopifycloud/shop-js\"; Shopify.Sig…\" (https://www.liquidz.com.br/)"
+      },
+      {
+        "ponto": "Canais de atendimento/venda: WhatsApp, facebook, instagram, linkedin, tiktok, youtube",
+        "tipo": "fato",
+        "evidencia": "\"link de WhatsApp: https://wa.me/551129663453\" (https://www.liquidz.com.br/)"
+      },
+      {
+        "ponto": "Prazo de entrega informado: desconhecido (frete grátis em todas as compras; entrega em todo o Brasil)",
+        "tipo": "fato",
+        "evidencia": "\"Frete grátis em todas as compras\" (https://www.liquidz.com.br/)"
+      },
+      {
+        "ponto": "Dúvida esperada: Cancelamento de pedido — Prazo de 24h após o pagamento para cancelar",
+        "tipo": "hipotese",
+        "evidencia": "\"entre em contato conosco em até 24h após o pagamento para que tenhamos tempo hábil de realizar o cancelamento\" (https://www.liquidz.com.br/)"
+      },
+      {
+        "ponto": "Dúvida esperada: Rastreio e status do pedido — Cliente precisa criar conta ou usar o e-mail de rastreio",
+        "tipo": "hipotese",
+        "evidencia": "\"Como rastrear meu pedido? Após o pedido sair do nosso armazém, um e-mail com o link de rastreio é enviado automaticament\" (https://www.liquidz.com.br/)"
+      },
+      {
+        "ponto": "Dúvida esperada: Alteração de endereço — Mudança só é possível antes do envio, sem garantia",
+        "tipo": "hipotese",
+        "evidencia": "\"não podemos garantir quaisquer alterações caso o produto já tenha sido enviado pela transportadora\" (https://www.liquidz.com.br/)"
+      },
+      {
+        "ponto": "Dúvida esperada: Cancelamento e cobrança da assinatura — Cancelamento só vale a partir do mês seguinte se o pagamento já foi compensado",
+        "tipo": "hipotese",
+        "evidencia": "\"se o pagamento daquele mês já tiver sido compensado, então o cancelamento somente passará a valer a partir do próximo mê\" (https://www.liquidz.com.br/policies/terms-of-service)"
+      }
+    ],
+    "alertas": [
+      {
+        "alerta": "Revisão humana: suplementos, nutracêuticos e chás com alegação de saúde (referência internacional; para lojas brasileiras, tratado como zona cinzenta).",
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "LIQUIDZ é um suplemento de eletrólitos feito para potencializar sua hidratação diária.",
+        "id_politica": "suplementos_nutraceuticos"
+      },
+      {
+        "alerta": "Risco em atividade_suspeita (nível 5/5): 3 sinal(is): alegações de saúde (alívio de dor de cabeça, prevenção de cãibras) e de performance; não equivalem a promessa extrema, mas pedem revisão, alegação de 'estoque 100% garantido' (candidato da regra); trata-se de garantia de abastecimento da assinatura, não de promessa impossível; falso positivo provável, métrica de avaliação autodeclarada sem nota verificável no site",
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "A presença de sódio e potássio ajuda a prevenir e diminuir cãibras musculares"
+      }
+    ],
+    "reputacao": {
+      "reclame_aqui": {
+        "status_coleta": "fonte_indisponivel",
+        "slug": "liquidz",
+        "url": "https://www.reclameaqui.com.br/empresa/liquidz/",
+        "selo_no_site": false,
+        "classificacao": "desconhecido",
+        "nota_geral": null,
+        "taxa_resolvidas_pct": null,
+        "taxa_respondidas_pct": null,
+        "voltaria_negocio_pct": null,
+        "nota_consumidor": null,
+        "total_reclamacoes": null,
+        "motivo": "Reclame Aqui bloqueou acesso automatizado (HTTP 403 / proteção anti-robô)"
+      },
+      "consumidor_gov": {
+        "encontrado": false
+      },
+      "opiniao_site": {
+        "nota_media": null,
+        "escala_max": null,
+        "total_avaliacoes": 0,
+        "plataformas_avaliacao": [
+          "Judge.me",
+          "Reclame Aqui (widget/selo)"
+        ],
+        "selos_confianca": [
+          "Reclame Aqui (selo/link no site)"
+        ]
+      },
+      "procon_sp": {
+        "encontrado": false
+      },
+      "metricas_opiniao_cliente": {
+        "taxa_reclamacoes_resolvidas_pct": null,
+        "fonte_taxa_resolvidas": "indisponível",
+        "taxa_resposta_pct": null,
+        "prazo_medio_resposta_dias": null,
+        "satisfacao_cliente_0_100": null,
+        "origem_satisfacao": "indisponível",
+        "sentimento_classificacao": "desconhecido",
+        "total_avaliacoes_ou_reclamacoes": null,
+        "observacoes": [
+          "Reclame Aqui bloqueou coleta automatizada (HTTP 403); conferir manualmente pelo link.",
+          "Plataformas/selos de opinião no site: Judge.me, Reclame Aqui (widget/selo)."
+        ]
+      }
+    },
+    "evidencias": [
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "marcador no HTML: …y.shopJsCdnBaseUrl = \"https://cdn.shopify.com/shopifycloud/shop-js\"; Shopify.Sig…",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "Pular para o conteúdo O carrinho está vazio Voltar à loja Tem uma conta? Faça login para fin",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/policies/terms-of-service",
+        "trecho": "e por qualquer motivo, após o efetivo pagamento por meio do cartão de crédito e/ou débito o mesmo venha a ser estornado e/ou cancelado, a",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "link 'Comprar Até 20% OFF + frete grátis': https://oferta.liquidz.com.br/comprar",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "regras",
+        "url": "config/portfolio.json",
+        "trecho": "vende_online (+3): \"Pular para o conteúdo O carrinho está vazio Voltar à loja Tem uma conta? Faça login para f\" [site: https://www.liquidz.com.br/]",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "regras",
+        "url": "config/portfolio.json",
+        "trecho": "tem_planos_ou_clube (+3): \"Caso você seja um assinante do LIQUIDZ Elite, nosso programa de assinatura mensal, basta a\" [site (extraído pela IA): https://www.liquidz.com.br/]",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "regras",
+        "url": "config/portfolio.json",
+        "trecho": "aceita_cartao (+2): \"e por qualquer motivo, após o efetivo pagamento por meio do cartão de crédito e/ou débito \" [site: https://www.liquidz.com.br/policies/terms-of-service]",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "link: https://www.instagram.com/liquidz_br",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "link: https://www.tiktok.com/@liquidz_br",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "link: https://www.linkedin.com/company/liquidz/",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "BrasilAPI CNPJ",
+        "url": "https://brasilapi.com.br/api/cnpj/v1/52263692000164",
+        "trecho": "LIQUIDZ COMERCIO DE PRODUTOS NATURAIS LTDA (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2023-09-21",
+        "data": "2026-12-05T21:13:14+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/policies/terms-of-service",
+        "trecho": "direito privado inscrita no CNPJ de nº 52.263.692/0001-64, com sede na Av. Paulista, nº 1.471 (Sa",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "link 'Termos de Uso': /policies/terms-of-service",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "LIQUIDZ é um suplemento de eletrólitos feito para potencializar sua hidratação diária.",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "URL final: https://www.liquidz.com.br/",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "Wayback Machine",
+        "url": "https://web.archive.org/cdx/search/cdx?url=liquidz.com.br&output=json&fl=timestamp&limit=1",
+        "trecho": "captura mais antiga no Wayback Machine: 2024-03-24 (RDAP indisponível) (~32 meses)",
+        "data": "2026-12-05T21:13:14+00:00"
+      },
+      {
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "A presença de sódio e potássio ajuda a prevenir e diminuir cãibras musculares",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.liquidz.com.br/policies/terms-of-service",
+        "trecho": "Estoque 100% garantido todos os meses, com o comprometimento que os produtos chegarão na sua casa",
+        "data": "2026-12-05T21:13:13+00:00"
+      },
+      {
+        "fonte": "site (extraído pela IA)",
+        "url": "https://www.liquidz.com.br/",
+        "trecho": "4.9 | Mais de 150.000 Clientes Apaixonados",
+        "data": "2026-12-05T21:13:13+00:00"
+      }
+    ],
+    "limitacoes": [
+      "Reclame Aqui (https://www.reclameaqui.com.br/empresa/liquidz/): Reclame Aqui bloqueou acesso automatizado (HTTP 403 / proteção anti-robô)",
+      "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
+      "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
+      "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
+    ],
+    "posicao_fila": 46,
+    "versao_prompt": "extracao-d6f3fe86",
+    "data_analise": "2026-12-05T21:13:13+00:00",
+    "dominio": "liquidz.com.br",
+    "criterios": {
+      "potencial": {
+        "maturidade_ecommerce": {
+          "nivel": 2,
+          "motivo": "carrinho + 1 meio de pagamento (cartao)",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "marcador no HTML: …y.shopJsCdnBaseUrl = \"https://cdn.shopify.com/shopifycloud/shop-js\"; Shopify.Sig…",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "Pular para o conteúdo O carrinho está vazio Voltar à loja Tem uma conta? Faça login para fin",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/policies/terms-of-service",
+              "trecho": "e por qualquer motivo, após o efetivo pagamento por meio do cartão de crédito e/ou débito o mesmo venha a ser estornado e/ou cancelado, a",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "link 'Comprar Até 20% OFF + frete grátis': https://oferta.liquidz.com.br/comprar",
+              "data": "2026-12-05T21:13:13+00:00"
+            }
+          ]
+        },
+        "fit_portfolio": {
+          "nivel": 4,
+          "motivo": "6 produto(s) com fit: Pagamentos (cartão, Pix e boleto), Assinaturas, Antifraude com IA, Recuperação de carrinho abandonado, Recuperação de negados no cartão, Recuperação de chargeback",
+          "evidencias": [
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "vende_online (+3): \"Pular para o conteúdo O carrinho está vazio Voltar à loja Tem uma conta? Faça login para f\" [site: https://www.liquidz.com.br/]",
+              "data": ""
+            },
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "tem_planos_ou_clube (+3): \"Caso você seja um assinante do LIQUIDZ Elite, nosso programa de assinatura mensal, basta a\" [site (extraído pela IA): https://www.liquidz.com.br/]",
+              "data": ""
+            },
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "aceita_cartao (+2): \"e por qualquer motivo, após o efetivo pagamento por meio do cartão de crédito e/ou débito \" [site: https://www.liquidz.com.br/policies/terms-of-service]",
+              "data": ""
+            }
+          ]
+        },
+        "porte_presenca": {
+          "nivel": 4,
+          "motivo": "porte CNPJ 'DEMAIS'",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "link: https://www.instagram.com/liquidz_br",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "link: https://www.tiktok.com/@liquidz_br",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "link: https://www.linkedin.com/company/liquidz/",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "BrasilAPI CNPJ",
+              "url": "https://brasilapi.com.br/api/cnpj/v1/52263692000164",
+              "trecho": "LIQUIDZ COMERCIO DE PRODUTOS NATURAIS LTDA (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2023-09-21",
+              "data": "2026-12-05T21:13:14+00:00"
+            }
+          ]
+        },
+        "oportunidades_melhoria": {
+          "nivel": 3,
+          "motivo": "3 lacuna(s): sem Pix, sem boleto, sem parcelamento visível",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/policies/terms-of-service",
+              "trecho": "e por qualquer motivo, após o efetivo pagamento por meio do cartão de crédito e/ou débito o mesmo venha a ser estornado e/ou cancelado, a",
+              "data": "2026-12-05T21:13:13+00:00"
+            }
+          ]
+        },
+        "identificacao_empresarial": {
+          "nivel": 5,
+          "motivo": "CNPJ ativo, nome bate com a marca e domínio",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/policies/terms-of-service",
+              "trecho": "direito privado inscrita no CNPJ de nº 52.263.692/0001-64, com sede na Av. Paulista, nº 1.471 (Sa",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "BrasilAPI CNPJ",
+              "url": "https://brasilapi.com.br/api/cnpj/v1/52263692000164",
+              "trecho": "LIQUIDZ COMERCIO DE PRODUTOS NATURAIS LTDA (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2023-09-21",
+              "data": "2026-12-05T21:13:14+00:00"
+            }
+          ]
+        }
+      },
+      "risco": {
+        "transparencia_empresarial": {
+          "nivel": 0,
+          "motivo": "CNPJ ativo, nome bate e políticas completas",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/policies/terms-of-service",
+              "trecho": "direito privado inscrita no CNPJ de nº 52.263.692/0001-64, com sede na Av. Paulista, nº 1.471 (Sa",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "BrasilAPI CNPJ",
+              "url": "https://brasilapi.com.br/api/cnpj/v1/52263692000164",
+              "trecho": "LIQUIDZ COMERCIO DE PRODUTOS NATURAIS LTDA (fantasia: -) | Situação: ATIVA | Porte: DEMAIS | Abertura: 2023-09-21",
+              "data": "2026-12-05T21:13:14+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "link 'Comprar Até 20% OFF + frete grátis': https://oferta.liquidz.com.br/comprar",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "link 'Termos de Uso': /policies/terms-of-service",
+              "data": "2026-12-05T21:13:13+00:00"
+            }
+          ]
+        },
+        "politica_produtos": {
+          "nivel": 3,
+          "motivo": "Revisão humana: suplementos, nutracêuticos e chás com alegação de saúde (referência internacional; para lojas brasileiras, tratado como zona cinzenta).",
+          "evidencias": [
+            {
+              "fonte": "site (extraído pela IA)",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "LIQUIDZ é um suplemento de eletrólitos feito para potencializar sua hidratação diária.",
+              "data": "2026-12-05T21:13:13+00:00"
+            }
+          ]
+        },
+        "reputacao": {
+          "nivel": null,
+          "motivo": "reputação externa não verificada (Reclame Aqui indisponível e sem registro no Consumidor.gov.br/Procon-SP)",
+          "evidencias": []
+        },
+        "seguranca_confiabilidade": {
+          "nivel": 0,
+          "motivo": "HTTPS e domínio com 32 meses",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "URL final: https://www.liquidz.com.br/",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "Wayback Machine",
+              "url": "https://web.archive.org/cdx/search/cdx?url=liquidz.com.br&output=json&fl=timestamp&limit=1",
+              "trecho": "captura mais antiga no Wayback Machine: 2024-03-24 (RDAP indisponível) (~32 meses)",
+              "data": "2026-12-05T21:13:14+00:00"
+            }
+          ]
+        },
+        "atividade_suspeita": {
+          "nivel": 5,
+          "motivo": "3 sinal(is): alegações de saúde (alívio de dor de cabeça, prevenção de cãibras) e de performance; não equivalem a promessa extrema, mas pedem revisão, alegação de 'estoque 100% garantido' (candidato da regra); trata-se de garantia de abastecimento da assinatura, não de promessa impossível; falso positivo provável, métrica de avaliação autodeclarada sem nota verificável no site",
+          "evidencias": [
+            {
+              "fonte": "site (extraído pela IA)",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "A presença de sódio e potássio ajuda a prevenir e diminuir cãibras musculares",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "site (extraído pela IA)",
+              "url": "https://www.liquidz.com.br/policies/terms-of-service",
+              "trecho": "Estoque 100% garantido todos os meses, com o comprometimento que os produtos chegarão na sua casa",
+              "data": "2026-12-05T21:13:13+00:00"
+            },
+            {
+              "fonte": "site (extraído pela IA)",
+              "url": "https://www.liquidz.com.br/",
+              "trecho": "4.9 | Mais de 150.000 Clientes Apaixonados",
+              "data": "2026-12-05T21:13:13+00:00"
+            }
+          ]
+        }
+      }
+    },
+    "modelo_ia": "anthropic:claude-sonnet-5-5",
+    "status_ia": "ok",
+    "nome_loja": "LIQUIDZ",
+    "sinais_resumo": {
+      "titulo": "LIQUIDZ® — Eletrólitos em Sachê Zero Açúcares",
+      "meta_descricao": "Repositor de eletrólitos em sachê: +600mg de sais minerais, água de coco, zero açúcares e só 5 calorias. Hidratação com aromas 100% naturais.",
+      "plataforma": "Shopify",
+      "tem_carrinho": true,
+      "opiniao_site": {
+        "nota_media": null,
+        "escala_max": null,
+        "total_avaliacoes": 0,
+        "plataformas_avaliacao": [
+          "Judge.me",
+          "Reclame Aqui (widget/selo)"
+        ],
+        "selos_confianca": [
+          "Reclame Aqui (selo/link no site)"
+        ]
+      },
+      "whatsapp": true,
+      "redes_sociais": [
+        "facebook",
+        "instagram",
+        "linkedin",
+        "tiktok",
+        "youtube"
+      ],
+      "politicas": {
+        "troca": true,
+        "privacidade": true,
+        "entrega": true,
+        "termos": true
+      },
+      "precos": {
+        "min": 37.5,
+        "mediana": 104.9,
+        "max": 104.9,
+        "qtd": 14
+      },
+      "https": true,
+      "email": true,
+      "cnpj": "52263692000164",
+      "meios_pagamento": [
+        "cartao"
+      ],
+      "fidelidade_cashback": true,
+      "telefone_endereco": true,
+      "nome_loja": "LIQUIDZ",
+      "segmento": "Hidratação e nutrição esportiva: repositor de eletrólitos em sachê (marca própria, DTC)",
+      "categorias": [
+        "eletrólitos em sachê (sabores variados)",
+        "garrafas/squeeze e térmica (brindes)",
+        "boné (brinde)"
+      ],
+      "fisico_digital": "fisico",
+      "publico_alvo": "Atletas e pessoas ativas, além do público geral interessado em hidratação e saúde (interpretação)",
+      "planos_clube": true,
+      "prazo_entrega": "desconhecido (frete grátis em todas as compras; entrega em todo o Brasil)",
+      "categoria_risco": {
+        "valor": "zona_cinzenta",
+        "id_politica": "suplementos_nutraceuticos",
+        "vende": "sim",
+        "item_isolado": null
+      },
+      "sinais_suspeitos": [
+        "alegações de saúde (alívio de dor de cabeça, prevenção de cãibras) e de performance; não equivalem a promessa extrema, mas pedem revisão",
+        "alegação de 'estoque 100% garantido' (candidato da regra); trata-se de garantia de abastecimento da assinatura, não de promessa impossível; falso positivo provável",
+        "métrica de avaliação autodeclarada sem nota verificável no site"
+      ],
+      "duvidas_suporte": [
+        {
+          "tema": "Cancelamento de pedido",
+          "por_que": "Prazo de 24h após o pagamento para cancelar",
+          "evidencia": "entre em contato conosco em até 24h após o pagamento para que tenhamos tempo hábil de realizar o cancelamento",
+          "url": "https://www.liquidz.com.br/"
+        },
+        {
+          "tema": "Rastreio e status do pedido",
+          "por_que": "Cliente precisa criar conta ou usar o e-mail de rastreio",
+          "evidencia": "Como rastrear meu pedido? Após o pedido sair do nosso armazém, um e-mail com o link de rastreio é enviado automaticamente.",
+          "url": "https://www.liquidz.com.br/"
+        },
+        {
+          "tema": "Alteração de endereço",
+          "por_que": "Mudança só é possível antes do envio, sem garantia",
+          "evidencia": "não podemos garantir quaisquer alterações caso o produto já tenha sido enviado pela transportadora",
+          "url": "https://www.liquidz.com.br/"
+        },
+        {
+          "tema": "Cancelamento e cobrança da assinatura",
+          "por_que": "Cancelamento só vale a partir do mês seguinte se o pagamento já foi compensado",
+          "evidencia": "se o pagamento daquele mês já tiver sido compensado, então o cancelamento somente passará a valer a partir do próximo mês",
+          "url": "https://www.liquidz.com.br/policies/terms-of-service"
+        }
+      ],
+      "cnpj_dados": {
+        "razao_social": "LIQUIDZ COMERCIO DE PRODUTOS NATURAIS LTDA",
+        "nome_fantasia": "",
+        "situacao": "ATIVA",
+        "porte": "DEMAIS",
+        "abertura": "2023-09-21",
+        "cnae": "Comércio varejista de produtos alimentícios em geral ou especializado em produtos alimentícios não especificados anteriormente",
+        "bate_marca": true,
+        "dominio_no_nome": true
+      },
+      "idade_dominio_meses": 32,
+      "procon": {
+        "encontrado": false
+      },
+      "reclame_aqui": {
+        "status_coleta": "fonte_indisponivel",
+        "slug": "liquidz",
+        "url": "https://www.reclameaqui.com.br/empresa/liquidz/",
+        "selo_no_site": false,
+        "classificacao": "desconhecido",
+        "nota_geral": null,
+        "taxa_resolvidas_pct": null,
+        "taxa_respondidas_pct": null,
+        "voltaria_negocio_pct": null,
+        "nota_consumidor": null,
+        "total_reclamacoes": null,
+        "motivo": "Reclame Aqui bloqueou acesso automatizado (HTTP 403 / proteção anti-robô)"
+      }
+    },
+    "origem_entrada": "csv",
+    "ordem_insercao": 1,
+    "quadrante": "B",
+    "prioridade": 40.12
+  },
+  {
     "id": "82",
     "url_original": "https://www.rennovaoficial.com/",
     "url_normalizada": "https://www.rennovaoficial.com/",
@@ -30017,7 +30691,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 46,
+    "posicao_fila": 47,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "dominio": "rennovaoficial.com",
@@ -30616,7 +31290,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 47,
+    "posicao_fila": 48,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:10+00:00",
     "dominio": "gsuplementos.com.br",
@@ -31223,7 +31897,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 48,
+    "posicao_fila": 49,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:25+00:00",
     "dominio": "farmrio.com.br",
@@ -31748,7 +32422,7 @@
       "Critérios de potencial sem dado (desconhecido, fora da nota): oportunidades_melhoria, identificacao_empresarial",
       "Critérios de risco sem dado (desconhecido, fora da nota): transparencia_empresarial, reputacao"
     ],
-    "posicao_fila": 49,
+    "posicao_fila": 50,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:38+00:00",
     "dominio": "hopelingerie.com.br",
@@ -32254,7 +32928,7 @@
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais."
     ],
-    "posicao_fila": 50,
+    "posicao_fila": 51,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:38+00:00",
     "dominio": "leroymerlin.com.br",
@@ -32829,7 +33503,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 51,
+    "posicao_fila": 52,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:31+00:00",
     "dominio": "nuuvem.com",
@@ -33411,7 +34085,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 52,
+    "posicao_fila": 53,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:34+00:00",
     "dominio": "arezzo.com.br",
@@ -33965,7 +34639,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 53,
+    "posicao_fila": 54,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:14+00:00",
     "dominio": "rommanel.com.br",
@@ -34498,7 +35172,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 54,
+    "posicao_fila": 55,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:58+00:00",
     "dominio": "cbskateshop.com.br",
@@ -35015,7 +35689,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 55,
+    "posicao_fila": 56,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:05+00:00",
     "dominio": "granado.com.br",
@@ -35498,7 +36172,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 56,
+    "posicao_fila": 57,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:08+00:00",
     "dominio": "creamy.com.br",
@@ -36028,7 +36702,7 @@
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais."
     ],
-    "posicao_fila": 57,
+    "posicao_fila": 58,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:52+00:00",
     "dominio": "natura.com.br",
@@ -36554,7 +37228,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 58,
+    "posicao_fila": 59,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:37+00:00",
     "dominio": "melissa.com.br",
@@ -37170,7 +37844,7 @@
       "Palavras candidatas da política encontradas, mas a IA classificou como permitido: 'esmeralda' (joias_arte_sem_doc)",
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais."
     ],
-    "posicao_fila": 59,
+    "posicao_fila": 60,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:34+00:00",
     "dominio": "mobly.com.br",
@@ -37750,7 +38424,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 60,
+    "posicao_fila": 61,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:56+00:00",
     "dominio": "cacaushow.com.br",
@@ -38358,7 +39032,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 61,
+    "posicao_fila": 62,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:32+00:00",
     "dominio": "alura.com.br",
@@ -38920,7 +39594,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 62,
+    "posicao_fila": 63,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:21:24+00:00",
     "dominio": "probiotica.com.br",
@@ -39477,7 +40151,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao, seguranca_confiabilidade"
     ],
-    "posicao_fila": 63,
+    "posicao_fila": 64,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:42+00:00",
     "dominio": "lupo.com.br",
@@ -39997,7 +40671,7 @@
       "Critérios de potencial sem dado (desconhecido, fora da nota): identificacao_empresarial",
       "Critérios de risco sem dado (desconhecido, fora da nota): transparencia_empresarial, politica_produtos"
     ],
-    "posicao_fila": 64,
+    "posicao_fila": 65,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:24:47+00:00",
     "dominio": "kabum.com.br",
@@ -40480,7 +41154,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 65,
+    "posicao_fila": 66,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:22+00:00",
     "dominio": "livup.com.br",
@@ -40896,7 +41570,7 @@
       "Critérios de potencial sem dado (desconhecido, fora da nota): porte_presenca, oportunidades_melhoria, identificacao_empresarial",
       "Critérios de risco sem dado (desconhecido, fora da nota): transparencia_empresarial, politica_produtos"
     ],
-    "posicao_fila": 66,
+    "posicao_fila": 67,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:22:03+00:00",
     "dominio": "vivara.com.br",
@@ -41306,7 +41980,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de potencial sem dado (desconhecido, fora da nota): porte_presenca"
     ],
-    "posicao_fila": 67,
+    "posicao_fila": 68,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:19:57+00:00",
     "dominio": "fastshop.com.br",
@@ -41748,7 +42422,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 68,
+    "posicao_fila": 69,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:03+00:00",
     "dominio": "electrolux.com.br",
@@ -41998,6 +42672,324 @@
     "politica_cobertura": {}
   },
   {
+    "id": "102",
+    "url_original": "https://br.shein.com/",
+    "url_normalizada": "https://br.shein.com/",
+    "status": "ok",
+    "motivo_erro": "",
+    "segmento": "desconhecido",
+    "potencial": 49,
+    "risco": 44,
+    "cobertura": 0.88,
+    "confianca": "alta",
+    "nivel_risco": "revisao_humana",
+    "politica_achados": "marketplace_catalogo_terceiros: Revisão humana: loja opera como marketplace (catálogo de terceiros com maior probabilidade de conter produtos restritos ou proibidos) — conferir manualmente.",
+    "politica_evidencias": "\"Opera como marketplace (confirmado pelo analista)\" (https://br.shein.com/)",
+    "politica_cobertura": {
+      "fontes": [
+        "home"
+      ],
+      "home_paginas": 1,
+      "menu_links": 0,
+      "sitemap_status": "indisponivel",
+      "sitemap_arquivos": 0,
+      "sitemap_total_sub_sitemaps": 0,
+      "sitemap_urls": 0,
+      "parcial": true,
+      "motivo_sitemap": "coleta manual sem sitemap",
+      "texto": "Política verificada em: home (catálogo verificado só parcialmente)",
+      "resumo_curto": "home — catálogo verificado só parcialmente"
+    },
+    "squad": "Long tail",
+    "justificativa_squad": "Entre dois squads: Growth e Long tail (1 sinal growth a menos que o necessário). Regra 4 (Long tail: nenhuma regra anterior atendida). Sinais enterprise: marketplace/multivendedor — \"Opera como marketplace (confirmado pelo analista)\" [Revisão manual (analista): https://br.shein.com/]. Sinais growth: domínio com 347 meses — \"idade_dominio_meses: 347\" [Revisão manual (analista): https://br.shein.com/].",
+    "produtos_ordenados": [
+      {
+        "produto": "Pagamentos (cartão, Pix e boleto)",
+        "id": "pagamentos",
+        "pontos": 3,
+        "sinais": [
+          "vende_online (+3): \"éis de pelúcia Brinquedos para bebês com assento de carro e carrinho de bebê Brinquedos pa\" [site: https://br.shein.com/]"
+        ],
+        "limitacao": "Não sabemos o processador atual nem as taxas."
+      },
+      {
+        "produto": "Split",
+        "id": "split",
+        "pontos": 3,
+        "sinais": [
+          "marketplace_multivendedor (+3): \"Opera como marketplace (confirmado pelo analista)\" [Revisão manual (analista): https://br.shein.com/]"
+        ],
+        "limitacao": "Confirmar modelo de repasse."
+      },
+      {
+        "produto": "Recuperação de carrinho abandonado",
+        "id": "recuperacao_carrinho",
+        "pontos": 2,
+        "sinais": [
+          "tem_carrinho (+2): \"éis de pelúcia Brinquedos para bebês com assento de carro e carrinho de bebê Brinquedos pa\" [site: https://br.shein.com/]"
+        ],
+        "limitacao": "Não conhecemos a taxa de abandono real."
+      },
+      {
+        "produto": "Store Credits (cashback)",
+        "id": "store_credits",
+        "pontos": 2,
+        "sinais": [
+          "ticket_baixo_medio (+1): \"Faixa de preço informada pelo analista: R$ 11.99 a R$ 132.90\" [Revisão manual (analista): https://br.shein.com/]",
+          "sem_programa_fidelidade (+1): \"nenhuma menção a cashback/fidelidade no texto coletado\" [site: https://br.shein.com/]"
+        ],
+        "limitacao": "Não conhecemos a taxa de recompra."
+      }
+    ],
+    "pontos_suporte": [
+      {
+        "ponto": "Plataforma não identificada: integração pode exigir API/checkout próprio",
+        "tipo": "hipotese",
+        "evidencia": "nenhum marcador de plataforma conhecido no HTML"
+      }
+    ],
+    "alertas": [
+      {
+        "alerta": "Revisão humana: loja opera como marketplace (catálogo de terceiros com maior probabilidade de conter produtos restritos ou proibidos) — conferir manualmente.",
+        "fonte": "Revisão manual (analista)",
+        "url": "https://br.shein.com/",
+        "trecho": "Opera como marketplace (confirmado pelo analista)",
+        "id_politica": "marketplace_catalogo_terceiros"
+      },
+      {
+        "alerta": "Risco em transparencia_empresarial (nível 3/5): sem CNPJ no texto coletado do site",
+        "fonte": "regras",
+        "url": "",
+        "trecho": ""
+      }
+    ],
+    "reputacao": {
+      "reclame_aqui": {
+        "status_coleta": "fonte_indisponivel",
+        "slug": "shein",
+        "url": "https://www.reclameaqui.com.br/empresa/shein/",
+        "selo_no_site": false,
+        "classificacao": "desconhecido",
+        "nota_geral": null,
+        "taxa_resolvidas_pct": null,
+        "taxa_respondidas_pct": null,
+        "voltaria_negocio_pct": null,
+        "nota_consumidor": null,
+        "total_reclamacoes": null,
+        "motivo": "Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)"
+      },
+      "consumidor_gov": {
+        "encontrado": false
+      },
+      "opiniao_site": {},
+      "procon_sp": {
+        "encontrado": false
+      },
+      "metricas_opiniao_cliente": {
+        "taxa_reclamacoes_resolvidas_pct": null,
+        "fonte_taxa_resolvidas": "indisponível",
+        "taxa_resposta_pct": null,
+        "prazo_medio_resposta_dias": null,
+        "satisfacao_cliente_0_100": null,
+        "origem_satisfacao": "indisponível",
+        "sentimento_classificacao": "desconhecido",
+        "total_avaliacoes_ou_reclamacoes": null,
+        "observacoes": [
+          "Reclame Aqui bloqueou coleta automatizada (HTTP 403); conferir manualmente pelo link."
+        ]
+      }
+    },
+    "evidencias": [
+      {
+        "fonte": "Revisão manual (analista)",
+        "url": "https://br.shein.com/",
+        "trecho": "Nota do analista: produtos que vende :\n\nModa praia\nRoupas femininas\nSapatos\nRoupas masculinas\nInfantil\nCasa & Decoração\nJoias e acessórios\nPijamas e roupas íntimas\nBeleza e saúde\nBolsas E Malas\nEsport",
+        "data": "2026-12-06T18:04:31+00:00"
+      },
+      {
+        "fonte": "regras",
+        "url": "config/portfolio.json",
+        "trecho": "ticket_baixo_medio (+1): \"Elegante Tendencia Blogueira R$62,90 Oferta Relâmpago 1 peça Corre\" [site (coleta manual): https://br.shein.com/]",
+        "data": "2026-12-06T17:32:58+00:00"
+      },
+      {
+        "fonte": "site (coleta manual)",
+        "url": "https://br.shein.com/",
+        "trecho": "URL final: https://br.shein.com/",
+        "data": "2026-12-06T17:32:58+00:00"
+      },
+      {
+        "fonte": "RDAP",
+        "url": "https://rdap.org/domain/shein.com",
+        "trecho": "RDAP registration: 1998-01-16 (~347 meses)",
+        "data": "2026-12-06T17:32:58+00:00"
+      }
+    ],
+    "limitacoes": [
+      "Coleta do site feita manualmente pelo usuário no navegador (site recusou acesso automatizado / HTTP 403).",
+      "Reclame Aqui (https://www.reclameaqui.com.br/empresa/shein/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
+      "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env).",
+      "Sem IA (erro da API de IA (HTTP 401)): análise só com sinais determinísticos; segmento e categoria de risco não interpretados; confiança limitada a 'baixa'.",
+      "Catálogo verificado só parcialmente (coleta manual sem sitemap).",
+      "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
+      "Critérios de potencial sem dado (desconhecido, fora da nota): porte_presenca",
+      "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
+    ],
+    "posicao_fila": 70,
+    "versao_prompt": "extracao-d6f3fe86",
+    "data_analise": "2026-12-06T17:32:58+00:00",
+    "dominio": "shein.com",
+    "criterios": {
+      "potencial": {
+        "maturidade_ecommerce": {
+          "nivel": 2,
+          "motivo": "loja com carrinho/plataforma, meios de pagamento não identificados",
+          "evidencias": [
+            {
+              "fonte": "site",
+              "url": "https://br.shein.com/",
+              "trecho": "éis de pelúcia Brinquedos para bebês com assento de carro e carrinho de bebê Brinquedos para bebês com assento de carro e carrin",
+              "data": "2026-12-06T18:04:31+00:00"
+            }
+          ]
+        },
+        "fit_portfolio": {
+          "nivel": 3,
+          "motivo": "4 produto(s) com fit: Pagamentos (cartão, Pix e boleto), Split, Recuperação de carrinho abandonado, Store Credits (cashback)",
+          "evidencias": [
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "vende_online (+3): \"éis de pelúcia Brinquedos para bebês com assento de carro e carrinho de bebê Brinquedos pa\" [site: https://br.shein.com/]",
+              "data": ""
+            },
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "marketplace_multivendedor (+3): \"Opera como marketplace (confirmado pelo analista)\" [Revisão manual (analista): https://br.shein.com/]",
+              "data": ""
+            },
+            {
+              "fonte": "regras",
+              "url": "config/portfolio.json",
+              "trecho": "tem_carrinho (+2): \"éis de pelúcia Brinquedos para bebês com assento de carro e carrinho de bebê Brinquedos pa\" [site: https://br.shein.com/]",
+              "data": ""
+            }
+          ]
+        },
+        "porte_presenca": {
+          "nivel": 5,
+          "motivo": "marketplace próprio",
+          "evidencias": [
+            {
+              "fonte": "Revisão manual (analista)",
+              "url": "https://br.shein.com/",
+              "trecho": "Opera como marketplace (confirmado pelo analista)",
+              "data": "2026-12-06T18:04:31+00:00"
+            }
+          ]
+        },
+        "oportunidades_melhoria": {
+          "nivel": 1,
+          "motivo": "1 lacuna(s): sem cashback/fidelidade",
+          "evidencias": []
+        },
+        "identificacao_empresarial": {
+          "nivel": 0,
+          "motivo": "nenhuma identificação no texto coletado",
+          "evidencias": []
+        }
+      },
+      "risco": {
+        "transparencia_empresarial": {
+          "nivel": 3,
+          "motivo": "sem CNPJ no texto coletado do site",
+          "evidencias": []
+        },
+        "politica_produtos": {
+          "nivel": 3,
+          "motivo": "Revisão humana: loja opera como marketplace (catálogo de terceiros com maior probabilidade de conter produtos restritos ou proibidos) — conferir manualmente.",
+          "evidencias": [
+            {
+              "fonte": "Revisão manual (analista)",
+              "url": "https://br.shein.com/",
+              "trecho": "Opera como marketplace (confirmado pelo analista)",
+              "data": "2026-12-06T18:04:31+00:00"
+            }
+          ]
+        },
+        "reputacao": {
+          "nivel": null,
+          "motivo": "reputação externa não verificada (Reclame Aqui indisponível e sem registro no Consumidor.gov.br/Procon-SP)",
+          "evidencias": []
+        },
+        "seguranca_confiabilidade": {
+          "nivel": 0,
+          "motivo": "HTTPS e domínio com 347 meses",
+          "evidencias": [
+            {
+              "fonte": "Revisão manual (analista)",
+              "url": "https://br.shein.com/",
+              "trecho": "https: True",
+              "data": "2026-12-06T18:04:31+00:00"
+            },
+            {
+              "fonte": "Revisão manual (analista)",
+              "url": "https://br.shein.com/",
+              "trecho": "idade_dominio_meses: 347",
+              "data": "2026-12-06T18:04:31+00:00"
+            }
+          ]
+        },
+        "atividade_suspeita": {
+          "nivel": 0,
+          "motivo": "0 sinal(is): nenhum",
+          "evidencias": []
+        }
+      }
+    },
+    "modelo_ia": "anthropic:claude-sonnet-5-5",
+    "status_ia": "falha",
+    "nome_loja": "Shein",
+    "sinais_resumo": {
+      "precos": {
+        "min": 11.99,
+        "mediana": 72.45,
+        "max": 132.9,
+        "qtd": 2
+      },
+      "https": true,
+      "idade_dominio_meses": 347,
+      "procon": {
+        "encontrado": false
+      },
+      "reclame_aqui": {
+        "status_coleta": "fonte_indisponivel",
+        "slug": "shein",
+        "url": "https://www.reclameaqui.com.br/empresa/shein/",
+        "selo_no_site": false,
+        "classificacao": "desconhecido",
+        "nota_geral": null,
+        "taxa_resolvidas_pct": null,
+        "taxa_respondidas_pct": null,
+        "voltaria_negocio_pct": null,
+        "nota_consumidor": null,
+        "total_reclamacoes": null,
+        "motivo": "Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)"
+      },
+      "consumidor_gov": {
+        "encontrado": false
+      },
+      "nome_loja": "Shein",
+      "marketplace": true,
+      "tem_carrinho": true
+    },
+    "quadrante": "D",
+    "prioridade": 27.44,
+    "notas_adicionais": "produtos que vende :\n\nModa praia\nRoupas femininas\nSapatos\nRoupas masculinas\nInfantil\nCasa & Decoração\nJoias e acessórios\nPijamas e roupas íntimas\nBeleza e saúde\nBolsas E Malas\nEsportivo\nBebê e maternidade\nCasa E Decoração\nCelulares E Acessórios\nEletrônicos\nJogos E Brinquedos\nFerramentas E Utilidades\nItens de casa\nMaterial De Escritório & Escola\nPets\nAcessórios automotivos\nAlimentos e Bebidas\nCompre por categoria\nVer tudo\nVer tudo\nNovo em\nNovo em\nsprzedaż\nsprzedaż\nMais votado\nMais votado\nBrinquedos didáticos para crianças\nBrinquedos didáticos para crianças\nBonecas infantis e brinquedos de pelúcia\nBonecas infantis e brinquedos de pelúcia\nHobbies, coleções, festas\nHobbies, coleções, festas\nArtesanato para crianças\nArtesanato para crianças\nJogos e entretenimento\nJogos e entretenimento\nBrincadeiras ao ar livre para crianças\nBrincadeiras ao ar livre para crianças\nFiguras de ação e brinquedos de montar para crianças\nFiguras de ação e brinquedos de montar para crianças\nFantasias para e brinquedos de ação para crianças\nFantasias para e brinquedos de ação para crianças\nVeículos de controlo remoto para crianças\nVeículos de controlo remoto para crianças\nCaixa cega\nCaixa cega\nBrinquedos para bebês e crianças\nBrinquedos para bebês e crianças\nBrinquedos didáticos para crianças\nVer tudo\nVer tudo\nCrianças leitura & escrita\nCrianças leitura & escrita\nBrinquedos pré-escolares para crianças\nBrinquedos pré-escolares para crianças\nJogos Interativos para Crianças\nJogos Interativos para Crianças\nBrinquedos de Aprendizagem Eletrônica para Crianças\nBrinquedos de Aprendizagem Eletrônica para Crianças\nOutros brinquedos educativos para crianças\nOutros brinquedos educativos para crianças\nBrinquedos musicais infantis\nBrinquedos musicais infantis\nPuzzles infantis\nPuzzles infantis\nForma das crianças & reconhecimento de cores\nForma das crianças & reconhecimento de cores\nAlfabeto infantil & número de brinquedos\nAlfabeto infantil & número de brinquedos\nOutras Crianças Brinquedos Educativos Elétricos\nOutras Crianças Brinquedos Educativos Elétricos\nWalkie talkies infantis\nWalkie talkies infantis\nÓptica Infantil\nÓptica Infantil\nCrianças Eletrônicos Pets\nCrianças Eletrônicos Pets\nCrianças Cubos Mágicos\nCrianças Cubos Mágicos\nBrinquedos STEM para crianças\nBrinquedos STEM para crianças\nCrianças Marble Runs\nCrianças Marble Runs\nHabitats para crianças\nHabitats para crianças\nCrianças Detetive & Espião\nCrianças Detetive & Espião\nKits de Energia Solar para Crianças\nKits de Energia Solar para Crianças\nBonecas infantis e brinquedos de pelúcia\nVer tudo\nVer tudo\nCrianças pelúcia & brinquedos de pelúcia\nCrianças pelúcia & brinquedos de pelúcia\nCrianças doll brinquedos\nCrianças doll brinquedos\nFantoches Infantis e Teatros de Marionetas\nFantoches Infantis e Teatros de Marionetas\nArtesanato para crianças\nVer tudo\nVer tudo\nAdesivos infantis & colagem\nAdesivos infantis & colagem\nKits de artesanato infantil\nKits de artesanato infantil\nCrianças clay & plasticina\nCrianças clay & plasticina\nCrianças desenho & quadros de escrita\nCrianças desenho & quadros de escrita\nAdesivos Infantis\nAdesivos Infantis\nAventais Infantis & Smocks\nAventais Infantis & Smocks\nCavaletes Infantis\nCavaletes Infantis\nAdesivos 3D/Faça Você Mesmo para Crianças\nAdesivos 3D/Faça Você Mesmo para Crianças\nJogos e entretenimento\nVer tudo\nVer tudo\nSuprimentos para jogos\nSuprimentos para jogos\nBlocos e figuras para adultos\nBlocos e figuras para adultos\nBrinquedos eletrônicos e de controle remoto\nBrinquedos eletrônicos e de controle remoto\nBrincadeiras ao ar livre para crianças\nVer tudo\nVer tudo\nCrianças triciclos, scooters, & wagons\nCrianças triciclos, scooters, & wagons\nPiscinas infantis e brinquedos aquáticos ao ar livre\nPiscinas infantis e brinquedos aquáticos ao ar livre\nCrianças brincam de tendas e túneis\nCrianças brincam de tendas e túneis\nOutros esportes infantis e brincadeiras ao ar livre\nOutros esportes infantis e brincadeiras ao ar livre\nCrianças toy sports\nCrianças toy sports\nEquipamento de fitness para crianças\nEquipamento de fitness para crianças\nBolhas infantis\nBolhas infantis\nCrianças outdoor blasters & espuma play\nCrianças outdoor blasters & espuma play\nBrinquedos Infantis e Equipamentos de Playground\nBrinquedos Infantis e Equipamentos de Playground\nKids Ball Pits &Acessórios\nKids Ball Pits &Acessórios\nCaixas de areia infantis e brinquedos de praia\nCaixas de areia infantis e brinquedos de praia\nCrianças ao ar livre brinquedos voadores\nCrianças ao ar livre brinquedos voadores\nCrianças Brinquedos de Exploração da Natureza\nCrianças Brinquedos de Exploração da Natureza\nBalança Infantil\nBalança Infantil\nCrianças Pogo Sticks & Hoppers\nCrianças Pogo Sticks & Hoppers\nPuffs e Footbags Infantis\nPuffs e Footbags Infantis\nSacos de sono para crianças\nSacos de sono para crianças\nIoiôs para crianças\nIoiôs para crianças\nFiguras de ação e brinquedos de montar para crianças\nVer tudo\nVer tudo\nConjuntos de blocos de construção para crianças\nConjuntos de blocos de construção para crianças\nCrianças brinquedos magnéticos building block\nCrianças brinquedos magnéticos building block\nCrianças animal figura brinquedos\nCrianças animal figura brinquedos\nCrianças bloquear veículos\nCrianças bloquear veículos\nOutras crianças block toys\nOutras crianças block toys\nBrinquedos de bloco de construção para crianças\nBrinquedos de bloco de construção para crianças\nCrianças Brinquedos de bloco eletrônico\nCrianças Brinquedos de bloco eletrônico\nCrianças empilhamento bloco brinquedos\nCrianças empilhamento bloco brinquedos\nColeções e Acessórios de Building Block para Crianças\nColeções e Acessórios de Building Block para Crianças\nBrinquedos de construção de equipamentos para crianças\nBrinquedos de construção de equipamentos para crianças\nFantasias para e brinquedos de ação para crianças\nVer tudo\nVer tudo\nCrianças dress up sets\nCrianças dress up sets\nBrinquedos de cozinha para crianças\nBrinquedos de cozinha para crianças\nCrianças dress up acessórios\nCrianças dress up acessórios\nOutras crianças se vestem e fazem de conta brinquedos\nOutras crianças se vestem e fazem de conta brinquedos\nFerramentas de brincadeira para crianças\nFerramentas de brincadeira para crianças\nKids money & banca\nKids money & banca\nKits Médicos para Crianças\nKits Médicos para Crianças\nCrianças Pretendem Telefones e Brinquedos para Smartphones\nCrianças Pretendem Telefones e Brinquedos para Smartphones\nPlayboards Magnéticos e de Feltro para Crianças\nPlayboards Magnéticos e de Feltro para Crianças\nCrianças housekeeping brinquedos\nCrianças housekeeping brinquedos\nCrianças electric dress up & brinquedos de faz de conta\nCrianças electric dress up & brinquedos de faz de conta\nCômodas Infantis\nCômodas Infantis\nKids shops e acessórios\nKids shops e acessórios\nBolsas Infantis\nBolsas Infantis\nCrianças Caixas de joias Pretend\nCrianças Caixas de joias Pretend\nVeÍCulos De Controlo Remoto Para CrianÇAs\nVer tudo\nVer tudo\nCrianças brincam com veículos\nCrianças brincam com veículos\nCrianças Veículos de Controle Remoto\nCrianças Veículos de Controle Remoto\nCrianças Robôs de Controle Remoto\nCrianças Robôs de Controle Remoto\nOutras Peças Controladas por Aplicativos Remotos para Crianças\nOutras Peças Controladas por Aplicativos Remotos para Crianças\nCaixa Cega\nVer tudo\nVer tudo\nCaixa surpresa colecionável\nCaixa surpresa colecionável\nCaixa surpresa de brinquedos\nCaixa surpresa de brinquedos\nBrinquedos para bebês e crianças\nVer tudo\nVer tudo\nBrinquedos para atividades e desenvolvimento inicial do bebê\nBrinquedos para atividades e desenvolvimento inicial do bebê\nBrinquedos musicais de bebê\nBrinquedos musicais de bebê\nBaby rattles e anéis de pelúcia\nBaby rattles e anéis de pelúcia\nBrinquedos para bebês com assento de carro e carrinho de bebê\nBrinquedos para bebês com assento de carro e carrinho de bebê\nBrinquedos de banho para bebês\nBrinquedos de banho para bebês\nBolas de treinamento para bebês\nBolas de treinamento para bebês\nCentros de atividades para bebês\nCentros de atividades para bebês\nMordedores de bebê\nMordedores de bebê\nBebê Ride-on Stick Horses\nBebê Ride-on Stick Horses\nBebês Alpinistas Indoor & Estruturas de Jogo\nBebês Alpinistas Indoor & Estruturas de Jogo\nMarcas que amamos\nLego\nLego\nPop Mart\nPop Mart\nMiniso\nMiniso\nHasbro\nHasbro\nFunko\nFunko\nZURU\nZURU\nMattel\nMattel\n\n\n\n\n\n\n\n\nFeminino \nFeminino\nJóias e Acessórios \nJóias e Acessórios\nTamanhos grandes \nTamanhos grandes\nBebê e Maternidade \nBebê e Maternidade\nInfantil \nInfantil\nModa Praia \nModa Praia\nMasculino \nMasculino\nCasa e Decoração \nCasa e Decoração\nCalçados \nCalçados\nConjuntos \nConjuntos\nPartes de Cima \nPartes de Cima\nVestidos \nVestidos\nLingerie e Pijamas \nLingerie e Pijamas\nBeleza e Saúde \nBeleza e Saúde\nCalças, saias e shorts \nCalças, saias e shorts\nModa Esportiva \nModa Esportiva\nJeans \nJeans\nMacacões e Bodies \nMacacões e Bodies\nBolsas e Bagagens \nBolsas e Bagagens\nAgasalhos e Ternos \nAgasalhos e Ternos\nCelular e Acessórios \nCelular e Acessórios\nTêxteis-lar \nTêxteis-lar\nFerramentas e construção \nFerramentas e construção\nTricô \nTricô\nJogos e Brinquedos \nJogos e Brinquedos\nAutomotivo \nAutomotivo\nPets \nPets\nEscritório e papelaria \nEscritório e papelaria\nEletrônicos \nEletrônicos\nPersonalizados \nPersonalizados\nEletrodomésticos \nEletrodomésticos",
+    "editado_manualmente": true
+  },
+  {
     "id": "91",
     "url_original": "https://123importados.com",
     "url_normalizada": "https://novelinhas.tv/",
@@ -42197,7 +43189,7 @@
       "Fit de produtos = hipótese baseada em sinais do site; não conhecemos volume, abandono, recusa ou fraude reais.",
       "Critérios de potencial sem dado (desconhecido, fora da nota): porte_presenca"
     ],
-    "posicao_fila": 69,
+    "posicao_fila": 71,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:59+00:00",
     "dominio": "123importados.com",
@@ -42539,7 +43531,7 @@
       "Critérios de potencial sem dado (desconhecido, fora da nota): fit_portfolio, porte_presenca, oportunidades_melhoria, identificacao_empresarial",
       "Critérios de risco sem dado (desconhecido, fora da nota): transparencia_empresarial, reputacao"
     ],
-    "posicao_fila": 70,
+    "posicao_fila": 72,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:27+00:00",
     "dominio": "usereserva.com",
@@ -42837,7 +43829,7 @@
       "Critérios de potencial sem dado (desconhecido, fora da nota): maturidade_ecommerce, fit_portfolio, porte_presenca, oportunidades_melhoria, identificacao_empresarial",
       "Critérios de risco sem dado (desconhecido, fora da nota): transparencia_empresarial, reputacao"
     ],
-    "posicao_fila": 71,
+    "posicao_fila": 73,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:23:52+00:00",
     "dominio": "goodvibres.com.br",
@@ -43070,7 +44062,7 @@
       "Critérios de potencial sem dado (desconhecido, fora da nota): maturidade_ecommerce, fit_portfolio, porte_presenca, oportunidades_melhoria, identificacao_empresarial",
       "Critérios de risco sem dado (desconhecido, fora da nota): transparencia_empresarial, politica_produtos, reputacao"
     ],
-    "posicao_fila": 72,
+    "posicao_fila": 74,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:19:56+00:00",
     "dominio": "magazineluiza.com.br",
@@ -43354,7 +44346,7 @@
       "Critérios de potencial sem dado (desconhecido, fora da nota): porte_presenca",
       "Critérios de risco sem dado (desconhecido, fora da nota): reputacao"
     ],
-    "posicao_fila": 73,
+    "posicao_fila": 75,
     "versao_prompt": "extracao-683eeaba",
     "data_analise": "2026-12-05T15:20:48+00:00",
     "dominio": "insectashoes.com",
@@ -43620,7 +44612,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/colcci/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 74,
+    "posicao_fila": 76,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:19:58+00:00",
     "dominio": "colcci.com.br",
@@ -43718,7 +44710,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/centauro/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 75,
+    "posicao_fila": 77,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:20:39+00:00",
     "dominio": "centauro.com.br",
@@ -43794,7 +44786,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/boticario/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 76,
+    "posicao_fila": 78,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:20:57+00:00",
     "dominio": "boticario.com.br",
@@ -43870,7 +44862,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/quemdisseberenice/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 77,
+    "posicao_fila": 79,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:21:02+00:00",
     "dominio": "quemdisseberenice.com.br",
@@ -43961,7 +44953,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/petlove/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 78,
+    "posicao_fila": 80,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:21:41+00:00",
     "dominio": "petlove.com.br",
@@ -44037,7 +45029,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/pichau/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 79,
+    "posicao_fila": 81,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:21:52+00:00",
     "dominio": "pichau.com.br",
@@ -44113,7 +45105,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/nike/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 80,
+    "posicao_fila": 82,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:22:11+00:00",
     "dominio": "nike.com.br",
@@ -44189,7 +45181,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/pbkids/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 81,
+    "posicao_fila": 83,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:22:13+00:00",
     "dominio": "pbkids.com.br",
@@ -44265,7 +45257,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/mundoverde/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 82,
+    "posicao_fila": 84,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:22:39+00:00",
     "dominio": "mundoverde.com.br",
@@ -44356,7 +45348,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/decolar/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 83,
+    "posicao_fila": 85,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:22:46+00:00",
     "dominio": "decolar.com",
@@ -44432,7 +45424,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/blacklistloja/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 84,
+    "posicao_fila": 86,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:06+00:00",
     "dominio": "blacklistloja.com.br",
@@ -44508,7 +45500,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/lustresgenesis/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 85,
+    "posicao_fila": 87,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:28+00:00",
     "dominio": "lustresgenesis.com.br",
@@ -44540,7 +45532,7 @@
     "limitacoes": [
       "Não foi possível analisar: link de rede social/agregador (instagram.com); redes sociais não são coletadas (exigem login e têm termos restritivos)"
     ],
-    "posicao_fila": 86,
+    "posicao_fila": 88,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "quadrante": "D",
@@ -44571,7 +45563,7 @@
     "limitacoes": [
       "Não foi possível analisar: link de rede social/agregador (instagram.com); redes sociais não são coletadas (exigem login e têm termos restritivos)"
     ],
-    "posicao_fila": 87,
+    "posicao_fila": 89,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "quadrante": "D",
@@ -44602,7 +45594,7 @@
     "limitacoes": [
       "Não foi possível analisar: perfil de rede social (@sallve), sem site próprio"
     ],
-    "posicao_fila": 88,
+    "posicao_fila": 90,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "quadrante": "D",
@@ -44633,7 +45625,7 @@
     "limitacoes": [
       "Não foi possível analisar: é um e-mail, não uma URL (atendimento@insiderstore.com.br)"
     ],
-    "posicao_fila": 89,
+    "posicao_fila": 91,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:57+00:00",
     "quadrante": "D",
@@ -44664,7 +45656,7 @@
     "limitacoes": [
       "Não foi possível analisar: mesmo domínio já analisado na linha id=3 (kabum.com.br)"
     ],
-    "posicao_fila": 90,
+    "posicao_fila": 92,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:22+00:00",
     "dominio": "kabum.com.br",
@@ -44697,7 +45689,7 @@
     "limitacoes": [
       "Não foi possível analisar: mesmo domínio já analisado na linha id=39 (petz.com.br)"
     ],
-    "posicao_fila": 91,
+    "posicao_fila": 93,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:22+00:00",
     "dominio": "petz.com.br",
@@ -44730,7 +45722,7 @@
     "limitacoes": [
       "Não foi possível analisar: mesmo domínio já analisado na linha id=11 (netshoes.com.br)"
     ],
-    "posicao_fila": 92,
+    "posicao_fila": 94,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:22+00:00",
     "dominio": "netshoes.com.br",
@@ -44825,7 +45817,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/123multiofertas/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 93,
+    "posicao_fila": 95,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:58+00:00",
     "dominio": "123multiofertas.com.br",
@@ -44914,7 +45906,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/acessivelmodasbras/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 94,
+    "posicao_fila": 96,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:23:59+00:00",
     "dominio": "acessivelmodasbras.com.br",
@@ -45008,7 +46000,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/agachecomercial/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 95,
+    "posicao_fila": 97,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:00+00:00",
     "dominio": "agachecomercial.net",
@@ -45102,7 +46094,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/cintosbyhi/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 96,
+    "posicao_fila": 98,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:02+00:00",
     "dominio": "cintosbyhi.com.br",
@@ -45196,7 +46188,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/gelniche/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 97,
+    "posicao_fila": 99,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:06+00:00",
     "dominio": "gelniche.com.br",
@@ -45272,7 +46264,7 @@
       "Reclame Aqui (https://www.reclameaqui.com.br/empresa/maximaeletrodomesticos/): Reclame Aqui bloqueou acesso automatizado neste ambiente (HTTP 403 / proteção anti-robô)",
       "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
     ],
-    "posicao_fila": 98,
+    "posicao_fila": 100,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:03+00:00",
     "dominio": "maximaeletrodomesticos.com.br",
@@ -45304,7 +46296,7 @@
     "limitacoes": [
       "Não foi possível analisar: domínio com terminação inexistente ou reservada (lojateste-inexistente.example)"
     ],
-    "posicao_fila": 99,
+    "posicao_fila": 101,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:03+00:00",
     "quadrante": "D",
@@ -45335,7 +46327,7 @@
     "limitacoes": [
       "Não foi possível analisar: domínio com terminação inexistente ou reservada (minha-loja.invalid)"
     ],
-    "posicao_fila": 100,
+    "posicao_fila": 102,
     "versao_prompt": "v1",
     "data_analise": "2026-12-05T15:24:03+00:00",
     "quadrante": "D",
@@ -45343,5 +46335,120 @@
     "politica_achados": "",
     "politica_evidencias": "",
     "politica_cobertura": {}
+  },
+  {
+    "id": "103",
+    "url_original": "tokstok.com.br",
+    "url_normalizada": "https://tokstok.com.br/",
+    "status": "duplicado",
+    "motivo_erro": "mesmo domínio já analisado na linha id=36 (tokstok.com.br)",
+    "segmento": "desconhecido",
+    "potencial": "desconhecido",
+    "risco": "desconhecido",
+    "cobertura": "desconhecido",
+    "confianca": "desconhecido",
+    "nivel_risco": "desconhecido",
+    "politica_achados": "",
+    "politica_evidencias": "",
+    "politica_cobertura": {},
+    "squad": "desconhecido",
+    "justificativa_squad": "desconhecido",
+    "produtos_ordenados": [],
+    "pontos_suporte": [],
+    "alertas": [],
+    "reputacao": "desconhecido",
+    "evidencias": [],
+    "limitacoes": [
+      "Não foi possível analisar: mesmo domínio já analisado na linha id=36 (tokstok.com.br)"
+    ],
+    "posicao_fila": 103,
+    "versao_prompt": "v1",
+    "data_analise": "2026-12-06T18:09:06+00:00",
+    "dominio": "tokstok.com.br",
+    "origem_entrada": "csv",
+    "ordem_insercao": 2,
+    "quadrante": "D",
+    "prioridade": 0.0
+  },
+  {
+    "id": "104",
+    "url_original": "saraiva.com.br",
+    "url_normalizada": "https://saraiva.com.br/",
+    "status": "fora_do_ar",
+    "motivo_erro": "DNS não resolveu (saraiva.com.br)",
+    "segmento": "desconhecido",
+    "potencial": "desconhecido",
+    "risco": "desconhecido",
+    "cobertura": "desconhecido",
+    "confianca": "desconhecido",
+    "nivel_risco": "desconhecido",
+    "politica_achados": "",
+    "politica_evidencias": "",
+    "politica_cobertura": {},
+    "squad": "desconhecido",
+    "justificativa_squad": "desconhecido",
+    "produtos_ordenados": [],
+    "pontos_suporte": [],
+    "alertas": [],
+    "reputacao": {
+      "reclame_aqui": {
+        "status_coleta": "fonte_indisponivel",
+        "slug": "saraiva",
+        "url": "https://www.reclameaqui.com.br/busca/?q=saraiva",
+        "url_direta": "https://www.reclameaqui.com.br/empresa/saraiva/",
+        "url_busca": "https://www.reclameaqui.com.br/busca/?q=saraiva",
+        "url_google": "https://www.google.com/search?q=site%3Areclameaqui.com.br%2Fempresa+saraiva",
+        "selo_no_site": false,
+        "classificacao": "desconhecido",
+        "nota_geral": null,
+        "taxa_resolvidas_pct": null,
+        "taxa_respondidas_pct": null,
+        "voltaria_negocio_pct": null,
+        "nota_consumidor": null,
+        "total_reclamacoes": null,
+        "motivo": "Reclame Aqui bloqueou acesso automatizado (HTTP 403 / proteção anti-robô)"
+      },
+      "consumidor_gov": {
+        "encontrado": false
+      },
+      "opiniao_site": {},
+      "procon_sp": {
+        "encontrado": false
+      },
+      "metricas_opiniao_cliente": {
+        "taxa_reclamacoes_resolvidas_pct": null,
+        "fonte_taxa_resolvidas": "indisponível",
+        "taxa_resposta_pct": null,
+        "prazo_medio_resposta_dias": null,
+        "satisfacao_cliente_0_100": null,
+        "origem_satisfacao": "indisponível",
+        "sentimento_classificacao": "desconhecido",
+        "total_avaliacoes_ou_reclamacoes": null,
+        "observacoes": [
+          "Reclame Aqui bloqueou coleta automatizada (HTTP 403); conferir manualmente pelo link."
+        ]
+      }
+    },
+    "evidencias": [
+      {
+        "fonte": "Wayback Machine",
+        "url": "https://web.archive.org/cdx/search/cdx?url=saraiva.com.br&output=json&fl=timestamp&limit=1",
+        "trecho": "captura mais antiga no Wayback Machine: 1997-04-14 (RDAP indisponível) (~356 meses)",
+        "data": "2026-12-06T18:09:07+00:00"
+      }
+    ],
+    "limitacoes": [
+      "Não foi possível analisar: DNS não resolveu (saraiva.com.br)",
+      "Reclame Aqui (https://www.reclameaqui.com.br/busca/?q=saraiva): Reclame Aqui bloqueou acesso automatizado (HTTP 403 / proteção anti-robô)",
+      "Google Safe Browsing não verificado (sem chave SAFE_BROWSING_API_KEY no .env)."
+    ],
+    "posicao_fila": 104,
+    "versao_prompt": "v1",
+    "data_analise": "2026-12-06T18:09:06+00:00",
+    "dominio": "saraiva.com.br",
+    "origem_entrada": "csv",
+    "ordem_insercao": 3,
+    "quadrante": "D",
+    "prioridade": 0.0
   }
 ]

@@ -24,12 +24,16 @@ from pathlib import Path
 
 import pandas as pd
 
+_SRC_DIR = str(Path(__file__).resolve().parent)
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 import pipeline
 import scoring
 import scraper
 from contract import CAMPOS, STATUS_DUPLICADO, resultado_erro
 
-PASTA_BASE = Path(__file__).parent
+PASTA_BASE = Path(__file__).resolve().parent.parent
 PASTA_RESULTS = PASTA_BASE / "results"
 ARQUIVO_JSON = PASTA_RESULTS / "analises_completas.json"
 ARQUIVO_CSV = PASTA_RESULTS / "analises.csv"
